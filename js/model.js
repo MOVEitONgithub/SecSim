@@ -299,7 +299,7 @@
     var placement = state.proposed.placement || {};
     function chip(x) { return { id: "comp-" + x.c.id, label: x.c.name, kind: "prod", status: x.c.hw ? x.c.hw.status : x.c.role.status }; }
     function hostItems(zone) {
-      var items = net.filter(function (n) { return n.zone === zone && n.type === "switch"; }).map(function (n) { return { id: "net-" + n.name, label: n.name, sub: "switch", kind: "net", chips: [] }; });
+      var items = net.filter(function (n) { return n.zone === zone; }).map(function (n) { return { id: "net-" + n.name, label: n.name, sub: n.type, kind: "net", chips: [] }; });
       servers.filter(function (s) { return s.zone === zone; }).forEach(function (s) {
         items.push({ id: "srv-" + s.name, label: s.name, sub: [s.role, s.cpu + "c / " + s.ramGB + " GB / " + s.diskGB + " GB", s.os].filter(Boolean).join(" · "), kind: "host",
           chips: sel.filter(function (x) { return x.c.placement === "onprem" && placement[x.c.id] === s.name; }).map(chip) });
@@ -313,6 +313,9 @@
       return toolItems(state, cat, zone, lane).map(function (t) { return { id: t.id, label: t.label, kind: "tool" }; });
     }
     var perim = net.filter(function (n) { return n.zone === "perimeter" && n.type !== "switch"; }).map(function (n, i) { return { id: "net-p" + i, label: n.name, sub: n.type, kind: "net", chips: [] }; });
+    perim = perim.concat(net.filter(function (n) { return n.zone === "perimeter" && n.type === "switch"; }).map(function (n) {
+      return { id: "net-" + n.name, label: n.name, sub: n.type, kind: "net", chips: [] };
+    }));
     var pt = toolsChip("perimeter");
     if (pt.length) perim.push({ id: "tools-perimeter", label: "Current perimeter tools", sub: "where they run is not modelled", kind: "toolbox", chips: pt });
     sel.filter(function (x) { return x.c.placement === "appliance"; }).forEach(function (x) {
@@ -335,7 +338,6 @@
     var cloudItems = hostItems("cloud");
     var cchips = toolsChip("cloud").concat(z.internal ? [] : it, sel.filter(function (x) { return x.c.placement === "cloud"; }).map(chip));
     if (cchips.length) cloudItems.push({ id: "cloud-services", label: "SaaS / vendor cloud services", sub: "tenants, no customer hardware", kind: "toolbox", chips: cchips });
-    net.filter(function (n) { return n.zone === "cloud"; }).forEach(function (n) { cloudItems.unshift({ id: "net-" + n.name, label: n.name, sub: n.type, kind: "net", chips: [] }); });
     return { cols: cols, cloud: (z.cloud || cloudItems.length) ? { key: "cloud", label: "Cloud", items: cloudItems } : null, flow: true, deploy: true };
   }
 

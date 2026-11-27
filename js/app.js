@@ -10,6 +10,20 @@
   var SESSION_KEY = "secsim_session";
   var STATE_KEY = "secsim_state_v1";
 
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelectorAll("[data-theme-select]").forEach(function (select) { select.value = theme; });
+  }
+  var savedTheme;
+  try { savedTheme = localStorage.getItem("secsim_theme"); } catch (_) {}
+  setTheme(savedTheme === "dark" ? "dark" : "light");
+  document.querySelectorAll("[data-theme-select]").forEach(function (select) {
+    select.addEventListener("change", function () {
+      setTheme(select.value);
+      try { localStorage.setItem("secsim_theme", select.value); } catch (_) {}
+    });
+  });
+
   document.title = APP;
   document.querySelectorAll("[data-app-name]").forEach(function (el) { el.textContent = APP; });
   document.getElementById("who").textContent = USER;
@@ -229,7 +243,7 @@
   // ---------------- 3. Diagrams ----------------
   var uid = 0;
   function legend() {
-    return '<div class="legend"><span><i style="border-color:var(--cur)"></i>Current tool (assumed)</span><span><i style="border-color:var(--prop)"></i>Proposed component</span><span><i style="border-color:#50607f;border-style:dashed"></i>Network device</span><span><i style="border-color:#33456b"></i>Asset / server</span>' +
+    return '<div class="legend"><span><i style="border-color:var(--cur)"></i>Current tool (assumed)</span><span><i style="border-color:var(--prop)"></i>Proposed component</span><span><i style="border-color:var(--cable);border-style:dashed"></i>Network device</span><span><i style="border-color:var(--border)"></i>Asset / server</span>' +
       '<span><i style="border-color:var(--ok)"></i>Blocked</span><span><i style="border-color:var(--det)"></i>Detected</span><span><i style="border-color:var(--warn)"></i>Partial</span><span><i style="border-color:var(--bad)"></i>Missed</span></div>';
   }
   function layoutToggle() {
@@ -263,7 +277,7 @@
     return out;
   }
   function renderDiagrams() {
-    $("tab-diagrams").innerHTML = '<div class="panel"><h3>Current vs proposed</h3><p class="hint">The proposed lane keeps every current tool except those marked "Retired". Hover a box for its full name. Badges show components whose role is only partly verified.</p>' + legend() + layoutToggle() + "</div>" +
+    $("tab-diagrams").innerHTML = '<div class="panel"><h3>Current vs proposed</h3><p class="hint">The proposed lane keeps every current tool except those marked "Retired". Hover, focus, or select a deployment icon to see device details and assigned software. Deployment links show logical zone flow. Badges flag components with partial or unverified information.</p>' + legend() + layoutToggle() + "</div>" +
       '<div class="' + lanesClass("diagrams") + '">' + laneHtml("current") + laneHtml("proposed") + "</div>";
     drawLanes();
     bindLayout("diagrams");

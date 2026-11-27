@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (end of session 1)_
+_Last updated: 2026-11-27 (Step 2)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -8,16 +8,19 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 ## Current phase and progress
 - Phase 1 (Research): **done for this round.** Findings are in `data/catalog.json`.
 - Phase 2 (Prototype): **done.** It works in the browser, the model tests pass, and the browser smoke test reports no JS errors.
-- Phase 3: **waiting for your next specifications.**
+- Step 2 (Appearance and deployment topology): **done.**
+- Further simulator specifications are pending.
 
 ## Done
 - Project docs, README, LICENSE (MIT, your name is a placeholder).
 - Catalog: 12 products, 30 components, 34 sources. Facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED.
 - Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
 - Tooling: data validator/bundler, model tests (fairness assertions), headless-browser smoke test.
+- Light and dark palettes across the login page and all tabs. Light is the default, and the choice is stored in the browser.
+- Deployment topology displayed in both comparison lanes and the attack view. Colored zones, generic device icons, and solid or dashed logical links follow the visual reference. Device details show roles, assigned software, and verification status on hover, keyboard focus, or tap.
 
 ## In progress
-- Nothing. Stopped at Phase 3 as requested.
+- Nothing currently in progress.
 
 ## Next (recommended)
 1. Close the highest-value verification gaps (listed under Findings).
@@ -72,7 +75,7 @@ The full live list is on the app's **Sources & catalog** tab.
 
 ## Known issues, risks, limitations
 - Attack results are a capability-matching model, not a traffic simulation. They ignore placement subtleties (for example, Prisma Access protects mobile users but not HQ users, unless traffic is steered there).
-- Diagrams are auto-laid out, not editable. Long names are truncated (hover for the full text).
+- Diagrams are auto-laid out. Long device names are shortened on the canvas and available in device details. Deployment links represent logical zone flow. The customer form does not capture port-level cabling or per-device placement for generic current tools.
 - Vendor docs change; facts carry access dates and need periodic re-checks.
 - `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches part-way through; some pages were read earlier in the session.
 - State is stored in the browser's localStorage; there is no import/export yet.
@@ -81,5 +84,6 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Step 2 added the persisted Appearance selector, redesigned the palettes and deployment topology, and included configured network devices across all enabled zones in deployment views.
 - **2026-11-27:** Session 1. Research (Phase 1) plus a working prototype (Phase 2). Three fictional example companies. Fairness fixes after the first test run: protector web-DLP now needs an ICAP proxy; WildFire email analysis removed from phishing step 1; VPN-bypass rule for ZTNA; exfiltration evaluated per channel. Panorama hypervisor list removed (not sourced). Layout toggle added.
 - **2026-11-27:** Project docs created.

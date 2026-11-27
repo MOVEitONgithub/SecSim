@@ -1,6 +1,6 @@
 # SecSim: Handover for the next model or session
 
-_Last updated: 2026-11-27, end of session 1. Read this, then `PROJECT_STATUS.md`._
+_Last updated: 2026-11-27, Step 2. Read this, then `PROJECT_STATUS.md`._
 
 ## Purpose and owner preferences
 SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
@@ -20,10 +20,10 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 |---|---|
 | `index.html` | Page shell: login section, app shell, tabs, script tags. |
 | `config.js` | `APP_NAME`, `USER_NAME`, `LOGIN_USER`, `LOGIN_PASSWORD` (demo gate, not security). |
-| `css/styles.css` | All styling (dark theme; outcome colours green/blue/amber/red; current = purple, proposed = teal). |
+| `css/styles.css` | Light and dark theme tokens, outcome colors, and the deployment topology palette. |
 | `js/model.js` | **Pure logic, no DOM.** `selectedComps`, `laneControls`, `evaluate` (attack), `compare` (verdict text), `hardwareCheck`, `blockModel`, `deployModel`. UMD: `window.SecSimModel` or `module.exports`. |
-| `js/diagrams.js` | `SecSimDiagrams.render(container, model, {uid})` lays out the columns and cloud band as SVG and returns a controller with `where`, `moveTo`, `mark`, `markZone` and `reset` for animation. |
-| `js/app.js` | Login, state (localStorage `secsim_state_v1`), the six tab renderers, the animation timeline. |
+| `js/diagrams.js` | `SecSimDiagrams.render(container, model, {uid})` renders SVG block diagrams or icon-based deployment topologies and returns a controller with `where`, `moveTo`, `mark`, `markZone` and `reset` for animation. |
+| `js/app.js` | Login, state (`secsim_state_v1`), appearance preference (`secsim_theme`), six tab renderers, and the animation timeline. |
 | `data/catalog.json` | **Source of truth** for products, components, hardware, ports, capabilities, sources, generic categories and scenarios. |
 | `data/examples.json` | Three fictional example companies (`onprem`, `hybrid`, `cloud`). |
 | `data/bundle.js` | GENERATED from the two JSON files; never edit by hand. |
@@ -50,9 +50,9 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet` and `endpoints`. The animation targets `provider.nodeId`, falling back to the zone.
 
 ## Exact state
-- **Complete:** Phase 1 research round, the Phase 2 prototype, docs. All tests pass; the smoke test reports no JS errors.
+- **Complete:** Phase 1 research, browser prototype, and Step 2 appearance and deployment topology. Light is the default. The same deployment renderer serves Diagrams and Attack. A component's animation target resolves to the device it runs on.
 - **Half-done:** none.
-- **Very next step:** wait for the owner's new specifications (Phase 3 stop). If asked to continue without them, close the verification gaps listed in `PROJECT_STATUS.md` → Findings, starting with:
+- **Very next step:** Wait for the owner's next specifications. If asked to continue without them, close the verification gaps listed in `PROJECT_STATUS.md` → Findings, starting with:
   1. the Panorama per-mode table;
   2. the Cortex XDR Analytics Alerts reference (lateral movement);
   3. the PAN-OS security-policy zone docs (segmentation);
@@ -67,6 +67,7 @@ node tools/smoke-browser.mjs <outdir>  # headless browser run + screenshots (nee
 Open `index.html` directly to use the app (login `admin`/`admin`).
 
 ## Gotchas and dead ends
+- Deployment links represent logical zone flow. Tooltip details come from the deployment model. Generic current tools are grouped by zone when their host placement is unspecified.
 - `fetch()` of `data/catalog.json` fails on `file://`, hence the generated `bundle.js`. Don't remove it.
 - The Diagrams and Attack tabs both render lanes with the same element IDs; `switchTab` clears the hidden one. Keep that.
 - Forcepoint's DLP protector hardware table is internally inconsistent (a "RAM 4/8" row and a "Memory 2 GB/4 GB" row). RAM is deliberately `null`.

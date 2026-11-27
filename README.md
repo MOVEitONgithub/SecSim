@@ -6,7 +6,7 @@ An open-source teaching and client-presentation tool. You describe a customer's 
 - whether each product's **documented hardware prerequisites** fit the customer's servers;
 - an **animated attack walk-through** (phishing, ransomware, data exfiltration, shadow SaaS, lateral movement) in two lanes, current vs proposed, showing where each attack is blocked, detected or missed.
 
-> **Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike.** Product names are trademarks of their respective owners. SecSim uses text labels only; it contains no vendor logos or artwork.
+> **Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike.** Product names are trademarks of their respective owners. SecSim uses text labels and generic device icons.
 
 ## Accuracy and verification policy
 
@@ -54,13 +54,14 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
 ## Current features (what works today)
 
 - **Login** and a welcome screen, plus logout.
+- **Appearance:** Light is the default. The Appearance selector on the login page and in the app header switches to Dark and remembers your choice in the browser.
 - **Example companies** (header drop-down), all fictional:
   1. *Fully on-premises* manufacturer: Palo Alto NGFW + Panorama, Forcepoint DLP, Cortex XDR. One host is deliberately undersized, so the hardware check shows a warning.
   2. *Hybrid* logistics firm: Prisma Access (with ZTNA, the VPN is retired), Palo Alto SaaS Security, Forcepoint DLP, CrowdStrike Falcon and Identity Protection. Its existing EDR already stops ransomware, and the tool says so.
   3. *Fully cloud* startup: Forcepoint Data Security Cloud (SWG, CASB, ZTNA), CrowdStrike Falcon and Identity Protection.
 - **1. Customer:** edit servers (CPU, RAM, disk, OS/hypervisor, zone), network devices and current security tools; switch the DMZ, Internal and Cloud zones on or off. Mark current tools as retired in the proposal.
 - **2. Products:** 12 products from 3 vendors. The in-depth products (Forcepoint DLP, Forcepoint Data Security Cloud, Palo Alto NGFW/Panorama, Cortex XDR, Prisma Access, CrowdStrike Falcon) have expandable, selectable components, ports and capabilities, each with sources and badges.
-- **3. Diagrams:** block and deployment diagrams for current and proposed, side by side or stacked.
+- **3. Diagrams:** compare current and proposed architecture side by side or stacked. Deployment views use colored zones and icons for servers, network devices, endpoints, and cloud services. Hover, focus, or tap a device for its role and assigned software. Links illustrate logical zone flow.
 - **4. Hardware check:** assign each customer-hosted component to a host or to "new host". Requirements on one host are summed and compared to the documented minimum and recommended sizes. OS/hypervisor support and documented co-location rules are checked too. You get "All documented prerequisites fit" when they do, and "Unverified" where vendors publish no figure. Endpoint-agent prerequisites are listed separately.
 - **5. Attack simulation:** five scenarios animated on all four diagrams, with per-step outcome, acting control, verification badge and a plain-language verdict for each lane.
 - **Sources & catalog:** verification counts, every non-verified fact with what is missing, the assumed generic categories, and all sources with access dates.
