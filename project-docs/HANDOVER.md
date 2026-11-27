@@ -1,0 +1,98 @@
+# SecSim: Handover for the next model or session
+
+_Last updated: 2026-11-27, end of session 1. Read this, then `PROJECT_STATUS.md`._
+
+## Purpose and owner preferences
+SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
+
+The owner's priorities:
+1. **Accuracy first, zero fiction.**
+2. A teaching tone: explain the why.
+3. An open-source, client-presentable UI.
+4. Economy: small edits and no re-research.
+
+The owner's `APP_NAME` in `config.js` is currently "SecSim by MAAU" (they set it). Don't change it.
+
+## Architecture and file map
+Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or GitHub Pages.
+
+| File | What it does |
+|---|---|
+| `index.html` | Page shell: login section, app shell, tabs, script tags. |
+| `config.js` | `APP_NAME`, `USER_NAME`, `LOGIN_USER`, `LOGIN_PASSWORD` (demo gate, not security). |
+| `css/styles.css` | All styling (dark theme; outcome colours green/blue/amber/red; current = purple, proposed = teal). |
+| `js/model.js` | **Pure logic, no DOM.** `selectedComps`, `laneControls`, `evaluate` (attack), `compare` (verdict text), `hardwareCheck`, `blockModel`, `deployModel`. UMD: `window.SecSimModel` or `module.exports`. |
+| `js/diagrams.js` | `SecSimDiagrams.render(container, model, {uid})` lays out the columns and cloud band as SVG and returns a controller with `where`, `moveTo`, `mark`, `markZone` and `reset` for animation. |
+| `js/app.js` | Login, state (localStorage `secsim_state_v1`), the six tab renderers, the animation timeline. |
+| `data/catalog.json` | **Source of truth** for products, components, hardware, ports, capabilities, sources, generic categories and scenarios. |
+| `data/examples.json` | Three fictional example companies (`onprem`, `hybrid`, `cloud`). |
+| `data/bundle.js` | GENERATED from the two JSON files; never edit by hand. |
+| `tools/build-data.mjs` | Validates the JSON and writes the bundle. |
+| `tools/test-model.mjs` | Runs examples × scenarios plus the hardware check, with assertions. |
+| `tools/smoke-browser.mjs` | Headless Chrome/Edge via CDP (Node WebSocket, no deps): logs in, visits every tab and scenario, saves screenshots, fails on JS errors. |
+
+## Data model and conventions
+- **Fact object:** `{ text|value, status: VERIFIED|PARTIAL|UNVERIFIED, sources: [sourceId], note }`. VERIFIED requires at least one source. PARTIAL and UNVERIFIED hardware requires a `note`. Sources live in `catalog.sources[id] = {title, url, accessed}`.
+- **Product:** `{id, vendor, name, formerly?, depth: deep|block, description, deploymentModes, components[], ports[], capabilities[]}`.
+- **Component:** `{id, name, placement: onprem|cloud|endpoint|appliance, zone: perimeter|internal|cloud|endpoint, optional?, role, hw?, colocate?}`.
+  - `hw = {min:{cpu,ramGB,diskGB}, rec:{...}, os:[platform strings], status, sources, note}`. Unknown numbers are `null`.
+  - `colocate = {allowed:[compId], forbidden:[compId], ...fact}`.
+- **Capability:** `{cap, component: id|[ids], outcome: blocked|detected, status, sources, note, requires?: {toolCategories:[...], text}}`.
+  - Capability names used by scenarios: `email-filter`, `url-block-phishing`, `file-sandbox`, `endpoint-malware-prevent`, `edr-detect`, `log-correlation`, `usb-control`, `dlp-endpoint`, `dlp-web-upload`, `dlp-email`, `saas-control`, `saas-discover`, `credential-abuse`, `ztna-private-app`, `segmentation`, `lateral-movement-detect`.
+  - `email-attachment-analysis` exists in the catalog but is not used by any step.
+- **genericControls:** the customer's current-tool categories, with ASSUMED caps whose outcome is `blocked|detected|partial`.
+- **Scenario:** `{id, name, summary, mode?: "channels", steps:[{id, label, zone, caps:[...], missNote, bypass?: {toolCategory, caps, text}}]}`.
+- **Evaluation rules:**
+  - Best provider per step: blocked > detected > partial, ties broken by verification status.
+  - Chain mode: a block stops the attack.
+  - Channels mode: every step is independent.
+  - Proposed lane = current tools (minus `retired`) + selected product capabilities. UNVERIFIED capabilities are skipped unless `state.includeUnverified`.
+- **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet` and `endpoints`. The animation targets `provider.nodeId`, falling back to the zone.
+
+## Exact state
+- **Complete:** Phase 1 research round, the Phase 2 prototype, docs. All tests pass; the smoke test reports no JS errors.
+- **Half-done:** none.
+- **Very next step:** wait for the owner's new specifications (Phase 3 stop). If asked to continue without them, close the verification gaps listed in `PROJECT_STATUS.md` → Findings, starting with:
+  1. the Panorama per-mode table;
+  2. the Cortex XDR Analytics Alerts reference (lateral movement);
+  3. the PAN-OS security-policy zone docs (segmentation);
+  4. the Forcepoint DLP endpoint channels (web upload).
+
+## Commands
+```
+node tools/build-data.mjs              # validate + regenerate data/bundle.js (run after any JSON edit)
+node tools/test-model.mjs [--verbose]  # model tests with fairness assertions
+node tools/smoke-browser.mjs <outdir>  # headless browser run + screenshots (needs Chrome or Edge)
+```
+Open `index.html` directly to use the app (login `admin`/`admin`).
+
+## Gotchas and dead ends
+- `fetch()` of `data/catalog.json` fails on `file://`, hence the generated `bundle.js`. Don't remove it.
+- The Diagrams and Attack tabs both render lanes with the same element IDs; `switchTab` clears the hidden one. Keep that.
+- Forcepoint's DLP protector hardware table is internally inconsistent (a "RAM 4/8" row and a "Memory 2 GB/4 GB" row). RAM is deliberately `null`.
+- CrowdStrike's technical docs are behind a login. Public pages give no sensor sizing; the Dell KB 000177899 is used as a secondary source for OS support and hostnames.
+- `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches late in the session. The Forcepoint SSE guide at `help.forcepoint.com/fpone/sse_admin/prod/` worked.
+- `crowdstrike.com/.../falcon-xdr/` is a 404; the Insight XDR info is on `/platform/endpoint-security/`.
+- Cortex docs: `cortex-xdr-agent-resource-requirements` does not exist. Use `.../cortex-xdr-agent-resource-usage.md`.
+- **Fairness bugs already fixed; don't reintroduce them:**
+  - a protector ICAP block without a proxy;
+  - credit for WildFire EML analysis without a mail integration;
+  - ZTNA "blocking" while the VPN is still active;
+  - exfiltration stopping at the first blocked channel.
+
+## Rules the next model must keep (from the owner's brief, Section 2)
+- **Zero tolerance for fiction.** Every product fact (components, deployment options, ports, prerequisites, data flows, detection capabilities) must come from vendor documentation or another primary source found via web search or fetch.
+- Every fact in the catalog carries a status: `VERIFIED` (source URL and access date), `PARTIAL` (say which part), or `UNVERIFIED` (never present as fact; the UI shows a visible "Unverified" badge).
+- Do not guess hardware numbers. If a prerequisite is not published, store `null`, mark it unverified, and tell the owner.
+- If something the owner said is wrong or outdated (product names change, such as Forcepoint ONE modules), tell them instead of going along with it.
+- Simulated attack outcomes are **models**, not measurements. Label them as such, and base each step on documented product behaviour with a source. Be fair: if the **current** architecture would already catch an attack, show that honestly. Do not rig results toward the proposed solution.
+- Vendor names and logos are trademarks. Use text labels, keep the "not affiliated with any vendor" disclaimer, and do not copy vendor artwork.
+- Keep `PROJECT_STATUS.md`, `HANDOVER.md` and `README.md` updated after every milestone and before ending a session. The README describes only what works now; planned items go under Roadmap.
+- Login is a client-side demo gate; never describe it as secure.
+
+## Start-here checklist
+1. Read `PROJECT_STATUS.md` (open questions, findings).
+2. Run `node tools/build-data.mjs && node tools/test-model.mjs`; both must pass.
+3. Open `index.html` and log in; click through the three examples.
+4. Check whether the owner has answered the open questions or given new specifications.
+5. Make small edits, rerun the tools, and update the three docs before you stop.

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SecSim</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<section id="login">
+  <form class="card" id="loginForm" autocomplete="off">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <h1 data-app-name>SecSim</h1>
+    <p class="sub">Sign in to continue</p>
+
+    <label for="user">Username</label>
+    <input id="user" name="user" autocomplete="off" autofocus>
+
+    <label for="pass">Password</label>
+    <input id="pass" name="pass" type="password" autocomplete="off">
+
+    <button class="primary" type="submit">Sign in</button>
+    <div class="error" id="err" role="alert"></div>
+    <div class="note">Demo login only. It is not real security: the credentials are visible in the page source, so never use it to protect real client data.</div>
+  </form>
+</section>
+
+<section id="app" class="hidden">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <span data-app-name>SecSim</span>
+    </div>
+    <div class="hdr-right">
+      <label class="muted" for="exampleSel">Example company</label>
+      <select id="exampleSel"></select>
+      <button class="ghost" id="logout" type="button">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <h2 class="welcome">Welcome, <span id="who">Your Name Here</span></h2>
+    <p class="lead">Security architecture workspace: <span id="companyLine" class="muted"></span></p>
+    <div class="disclaimer" id="disclaimer"><b>Modelled, not measured.</b> Attack outcomes are a teaching model based on public vendor documentation. Real results depend on licences, configuration and tuning. Every fact shows its verification status: <span class="badge VERIFIED">VERIFIED</span> <span class="badge PARTIAL">PARTIAL</span> <span class="badge UNVERIFIED">UNVERIFIED</span>. The customer's current tools are generic categories with <span class="badge ASSUMED">ASSUMED</span> capabilities.</div>
+
+    <nav class="tabs" id="tabs">
+      <button data-tab="customer" class="active">1. Customer</button>
+      <button data-tab="products">2. Products</button>
+      <button data-tab="diagrams">3. Diagrams</button>
+      <button data-tab="hardware">4. Hardware check</button>
+      <button data-tab="attack">5. Attack simulation</button>
+      <button data-tab="sources">Sources &amp; catalog</button>
+    </nav>
+
+    <section id="tab-customer" class="tab"></section>
+    <section id="tab-products" class="tab hidden"></section>
+    <section id="tab-diagrams" class="tab hidden"></section>
+    <section id="tab-hardware" class="tab hidden"></section>
+    <section id="tab-attack" class="tab hidden"></section>
+    <section id="tab-sources" class="tab hidden"></section>
+  </main>
+  <footer id="footer">Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike. Product names are trademarks of their respective owners; no vendor artwork is used. Results are modelled from public documentation.</footer>
+</section>
+
+<script src="config.js"></script>
+<script src="data/bundle.js"></script>
+<script src="js/model.js"></script>
+<script src="js/diagrams.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

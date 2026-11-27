@@ -1,0 +1,96 @@
+{
+  "_note": "Fictional example companies for teaching. Any resemblance to real organisations is coincidental. Proposed architectures are illustrative starting points, not vendor-approved designs.",
+  "examples": [
+    {
+      "id": "onprem",
+      "label": "1. Fully on-premises",
+      "company": "Northwind Precision Manufacturing (fictional)",
+      "story": "A 400-person manufacturer with its own datacentre and no cloud workloads. Email is hosted on-prem with a DMZ relay, remote staff use a VPN, and endpoints have signature antivirus only. Sensitive CAD drawings and the ERP database are the crown jewels.",
+      "teachingNote": "Even with an on-prem design, Cortex XDR's management tenant is cloud-hosted; only the Broker VM is on-prem. ESX-02 is deliberately undersized so the hardware check shows a warning.",
+      "zones": ["internet", "dmz", "internal"],
+      "servers": [
+        { "name": "DMZ-MAIL-01", "role": "Mail relay", "zone": "dmz", "cpu": 4, "ramGB": 8, "diskGB": 200, "os": "Ubuntu 22.04" },
+        { "name": "WEB-01", "role": "Public website", "zone": "dmz", "cpu": 4, "ramGB": 8, "diskGB": 200, "os": "Ubuntu 22.04" },
+        { "name": "DC-01", "role": "Active Directory", "zone": "internal", "cpu": 4, "ramGB": 16, "diskGB": 200, "os": "Windows Server 2022" },
+        { "name": "FILE-01", "role": "File server (CAD drawings)", "zone": "internal", "cpu": 8, "ramGB": 32, "diskGB": 4000, "os": "Windows Server 2019" },
+        { "name": "ERP-DB-01", "role": "ERP database", "zone": "internal", "cpu": 16, "ramGB": 64, "diskGB": 2000, "os": "Windows Server 2019" },
+        { "name": "ESX-01", "role": "Virtualisation host (spare capacity)", "zone": "internal", "cpu": 24, "ramGB": 96, "diskGB": 2000, "os": "VMware ESXi 8.0" },
+        { "name": "ESX-02", "role": "Virtualisation host (spare capacity)", "zone": "internal", "cpu": 8, "ramGB": 24, "diskGB": 600, "os": "VMware ESXi 7.0" }
+      ],
+      "network": [
+        { "name": "ISP router", "type": "router", "zone": "perimeter" },
+        { "name": "Edge firewall", "type": "firewall", "zone": "perimeter" },
+        { "name": "DMZ switch", "type": "switch", "zone": "dmz" },
+        { "name": "Core switch", "type": "switch", "zone": "internal" }
+      ],
+      "tools": [
+        { "name": "Edge stateful firewall", "category": "firewall" },
+        { "name": "On-prem spam filter", "category": "email-gateway" },
+        { "name": "Signature antivirus", "category": "antivirus" },
+        { "name": "IPsec remote-access VPN", "category": "vpn" }
+      ],
+      "proposed": {
+        "products": ["pan-ngfw", "fp-dlp", "pan-xdr"],
+        "components": { "pan-ngfw": ["pan-pa", "pan-panorama"], "fp-dlp": ["dlp-mgmt", "dlp-protector", "dlp-endpoint"], "pan-xdr": ["xdr-tenant", "xdr-agent", "xdr-broker"] },
+        "placement": { "pan-panorama": "ESX-01", "dlp-mgmt": "ESX-01", "dlp-protector": "ESX-02", "xdr-broker": "ESX-02" }
+      }
+    },
+    {
+      "id": "hybrid",
+      "label": "2. Hybrid",
+      "company": "Bluepeak Logistics (fictional)",
+      "story": "A 1,200-person logistics firm with an HQ datacentre (AD, file server, Hyper-V), a customer portal in AWS, SaaS email and a large mobile workforce. It already runs an other-vendor NGFW and EDR, but has no DLP or shadow-IT visibility.",
+      "teachingNote": "The current EDR is assumed to block ransomware, so the simulator honestly says the scenario is already caught by the current architecture. The proposal retires the SSL VPN in favour of ZTNA; un-tick 'retired' in the Customer tab to see the lateral-movement result change.",
+      "zones": ["internet", "internal", "cloud"],
+      "servers": [
+        { "name": "DC-01", "role": "Active Directory", "zone": "internal", "cpu": 4, "ramGB": 16, "diskGB": 200, "os": "Windows Server 2022" },
+        { "name": "FS-01", "role": "File server", "zone": "internal", "cpu": 8, "ramGB": 32, "diskGB": 6000, "os": "Windows Server 2022" },
+        { "name": "HV-01", "role": "Hyper-V host (spare capacity)", "zone": "internal", "cpu": 16, "ramGB": 64, "diskGB": 1500, "os": "Microsoft Hyper-V Server 2019" },
+        { "name": "AWS-APP-01", "role": "Customer portal", "zone": "cloud", "cpu": 4, "ramGB": 16, "diskGB": 100, "os": "Amazon Linux 2023 (AWS EC2)" }
+      ],
+      "network": [
+        { "name": "ISP router", "type": "router", "zone": "perimeter" },
+        { "name": "HQ NGFW (other vendor)", "type": "firewall", "zone": "perimeter" },
+        { "name": "Core switch", "type": "switch", "zone": "internal" },
+        { "name": "AWS VPC gateway", "type": "router", "zone": "cloud" }
+      ],
+      "tools": [
+        { "name": "HQ next-gen firewall (other vendor)", "category": "ngfw" },
+        { "name": "SaaS email built-in filtering", "category": "email-gateway" },
+        { "name": "EDR (other vendor)", "category": "edr" },
+        { "name": "SSL VPN", "category": "vpn", "retired": true },
+        { "name": "SSO with MFA", "category": "mfa" }
+      ],
+      "proposed": {
+        "products": ["pan-prisma", "pan-saas", "fp-dlp", "cs-falcon", "cs-identity"],
+        "components": { "pan-prisma": ["pa-mu", "pa-sc", "pa-gp", "pa-ztna-conn"], "pan-saas": ["pan-saas-svc"], "fp-dlp": ["dlp-mgmt", "dlp-endpoint"], "cs-falcon": ["cs-cloud", "cs-sensor"], "cs-identity": ["cs-idp"] },
+        "placement": { "dlp-mgmt": "HV-01", "pa-ztna-conn": "HV-01" }
+      }
+    },
+    {
+      "id": "cloud",
+      "label": "3. Fully cloud",
+      "company": "Skyline Health Analytics (fictional)",
+      "story": "A 150-person remote-first analytics startup. There is no office datacentre: workloads run as Azure VMs, collaboration is SaaS, and staff work from home on laptops. Patient-derived datasets must not leak.",
+      "teachingNote": "Nothing needs on-prem hardware. The only customer-hosted component is the ZTNA connector, placed as a new Azure VM. New hosts appear as 'to be provisioned' with the size to request.",
+      "zones": ["internet", "cloud"],
+      "servers": [
+        { "name": "AZ-APP-01", "role": "Analytics web app", "zone": "cloud", "cpu": 4, "ramGB": 16, "diskGB": 128, "os": "Ubuntu 22.04 (Azure VM)" },
+        { "name": "AZ-DB-01", "role": "Research database", "zone": "cloud", "cpu": 8, "ramGB": 32, "diskGB": 1024, "os": "Ubuntu 22.04 (Azure VM)" }
+      ],
+      "network": [
+        { "name": "Azure VNet gateway", "type": "router", "zone": "cloud" }
+      ],
+      "tools": [
+        { "name": "SaaS email built-in filtering", "category": "email-gateway" },
+        { "name": "Built-in OS antivirus", "category": "antivirus" },
+        { "name": "SSO with MFA", "category": "mfa" }
+      ],
+      "proposed": {
+        "products": ["fp-dsc", "cs-falcon", "cs-identity"],
+        "components": { "fp-dsc": ["dsc-swg", "dsc-casb", "dsc-ztna", "dsc-connector", "dsc-agent"], "cs-falcon": ["cs-cloud", "cs-sensor"], "cs-identity": ["cs-idp"] },
+        "placement": { "dsc-connector": "__new__" }
+      }
+    }
+  ]
+}

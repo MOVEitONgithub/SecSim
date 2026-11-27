@@ -1,0 +1,77 @@
+// Optional browser smoke test (no npm dependencies). Drives headless Chrome or Edge via the
+// DevTools protocol: logs in, visits every tab for every example, plays every scenario,
+// reports JavaScript errors and saves screenshots.
+// Usage: node tools/smoke-browser.mjs <screenshot-dir>   (set CHROME=/path/to/browser to override)
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const out = process.argv[2] || join(tmpdir(), "secsim-shots");
+mkdirSync(out, { recursive: true });
+const candidates = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean);
+const exe = candidates.find((p) => existsSync(p));
+if (!exe) { console.error("No Chrome/Edge found; set CHROME=..."); process.exit(2); }
+
+const port = 9333;
+const proc = spawn(exe, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), "secsim-prof-"))}`, "--no-first-run", "--window-size=1440,900", "about:blank"], { stdio: "ignore" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let targets;
+for (let i = 0; i < 50 && !targets; i++) { try { targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { await sleep(200); } }
+const page = targets.find((t) => t.type === "page");
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener("open", r));
+let id = 0; const pending = new Map(); const errors = [];
+ws.addEventListener("message", (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map((a) => a.value || a.description).join(" "));
+});
+const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const evalJs = async (expr) => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description); return r.result.result?.value; };
+async function shot(name) {
+  const m = await send("Page.getLayoutMetrics");
+  const h = Math.ceil(m.result.cssContentSize.height);
+  const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(h, 6000), scale: 1 } });
+  writeFileSync(join(out, name + ".png"), Buffer.from(r.result.data, "base64"));
+}
+
+await send("Runtime.enable"); await send("Page.enable");
+await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+await send("Page.navigate", { url: pathToFileURL(join(root, "index.html")).href });
+await sleep(800);
+await shot("00-login");
+await evalJs(`localStorage.clear(); sessionStorage.clear(); document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); window.confirm=()=>true; true`);
+await sleep(400);
+const examples = await evalJs(`Array.from(document.querySelectorAll('#exampleSel option')).map(o=>o.value).filter(v=>v && v!=='__blank')`);
+const report = [];
+for (const ex of examples) {
+  await evalJs(`(s=>{s.value='${ex}';s.dispatchEvent(new Event('change'))})(document.getElementById('exampleSel'))`);
+  await sleep(200);
+  for (const tab of ["customer", "products", "diagrams", "hardware", "sources"]) {
+    await evalJs(`document.querySelector('[data-tab="${tab}"]').click()`);
+    await sleep(250);
+    if (ex === examples[0] || tab === "diagrams" || tab === "hardware") await shot(`${ex}-${tab}`);
+  }
+  await evalJs(`document.querySelector('[data-tab="attack"]').click()`);
+  await sleep(200);
+  const scen = await evalJs(`Array.from(document.querySelectorAll('[data-scen]')).map(b=>b.dataset.scen)`);
+  for (const s of scen) {
+    await evalJs(`document.querySelector('[data-scen="${s}"]').click()`);
+    await sleep(100);
+    await evalJs(`document.getElementById('play').click()`);
+    await sleep(400 + 5 * 1700 + 1200);
+    const v = await evalJs(`[document.querySelector('#current-verdict').innerText, document.querySelector('#proposed-verdict').innerText, document.querySelectorAll('.o-blocked,.o-detected,.o-partial,.o-missed').length]`);
+    report.push(`${ex}/${s}: marks=${v[2]}\n   current : ${v[0].replace(/\n/g, " ")}\n   proposed: ${v[1].replace(/\n/g, " | ")}`);
+    if (s === "phishing" || (ex === "hybrid" && s === "ransomware") || (ex === "cloud" && s === "exfil")) await shot(`${ex}-attack-${s}`);
+  }
+}
+console.log(report.join("\n"));
+console.log(errors.length ? "\nJS ERRORS:\n - " + errors.join("\n - ") : "\nNo JavaScript errors.");
+console.log("Screenshots in " + out);
+ws.close(); proc.kill();
+process.exit(errors.length ? 1 : 0);

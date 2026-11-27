@@ -1,0 +1,85 @@
+# SecSim: Project Status
+
+_Last updated: 2026-11-27 (end of session 1)_
+
+## Goal and scope
+A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
+
+## Current phase and progress
+- Phase 1 (Research): **done for this round.** Findings are in `data/catalog.json`.
+- Phase 2 (Prototype): **done.** It works in the browser, the model tests pass, and the browser smoke test reports no JS errors.
+- Phase 3: **waiting for your next specifications.**
+
+## Done
+- Project docs, README, LICENSE (MIT, your name is a placeholder).
+- Catalog: 12 products, 30 components, 34 sources. Facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED.
+- Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
+- Tooling: data validator/bundler, model tests (fairness assertions), headless-browser smoke test.
+
+## In progress
+- Nothing. Stopped at Phase 3 as requested.
+
+## Next (recommended)
+1. Close the highest-value verification gaps (listed under Findings).
+2. Your review of the three example companies and the five scenarios' step definitions.
+3. Then your further specifications for the full simulation.
+
+## Decisions (dated)
+- **2026-11-27:** Plain HTML/CSS/JS with no build step (as you specified). Streamlit was not considered necessary.
+- **2026-11-27:** The catalog stays in `data/catalog.json`. Browsers block `fetch()` of local files over `file://`, so `tools/build-data.mjs` validates the JSON and generates `data/bundle.js`, which the page loads. JSON remains the source of truth.
+- **2026-11-27:** The proposed lane **keeps all current tools** unless marked "Retired". This keeps comparisons fair: the proposal can never look better simply because existing controls were dropped.
+- **2026-11-27:** UNVERIFIED product capabilities are **excluded** from attack results by default (conservative); there is a toggle to include them.
+- **2026-11-27:** Current tools are generic **categories** with ASSUMED typical capabilities, not real products.
+- **2026-11-27:** The hardware check sums the **minimum** and the **recommended** requirements per host. On a hypervisor host, components count as separate VMs (co-location rules do not apply). On a bare OS, the documented co-location rules apply.
+- **2026-11-27:** The exfiltration scenario uses "channels" mode: USB, web and email are independent attempts, because one blocked channel does not stop an insider trying another.
+- **2026-11-27:** In the hybrid example, Forcepoint SSE was swapped for Palo Alto SaaS Security, to avoid an unrealistic double cloud proxy alongside Prisma Access.
+- **2026-11-27:** Example companies are fictional (Northwind Precision Manufacturing, Bluepeak Logistics, Skyline Health Analytics).
+
+## Corrections to the original brief
+- **Forcepoint ONE is now "Forcepoint Data Security Cloud"** (Forcepoint's own page says so). Its SSE admin guide covers SWG, CASB and ZTNA. The endpoint agent is called the **SmartEdge Agent**. The public product page does not mention ZTNA; the admin guide does.
+- **"Falcon XDR"** is marketed as **Falcon Insight XDR**. Falcon Identity Protection now sits under **"Next-Gen Identity Security"**, and Falcon Data Protection under **"Data Security"**.
+- **Cortex XDR is cloud-delivered.** Even an "on-prem" design has a cloud tenant; only the Broker VM is on-prem.
+- Forcepoint DLP docs are at **10.4**. The management server is Windows Server 2016/2019/2022. SQL Server Standard/Enterprise **cannot** reside on the management server; SQL Express can.
+
+## Open questions for you
+1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
+2. Do you want named vendor products as "current tools" (for example "Customer already has Palo Alto NGFW"), or keep generic categories?
+3. Do you have a Forcepoint, Palo Alto or CrowdStrike support login? Several gaps (Falcon sensor sizing, the DLP Certified Product Matrix) are behind vendor logins.
+4. Should an inbound email-security product be added? None of the catalog products is modelled as an inbound mail gateway, so phishing step 1 has no proposed control.
+
+## Findings
+**Verified (highlights):** Forcepoint DLP 10.4 management, supplemental, protector-disk/CPU and analytics sizing, OS support and ports; Cortex XDR Broker VM sizing, hypervisors and ports; Cortex XDR agent prerequisites; VM-Series sizing; Prisma Access components and ZTNA Connector sizing; Forcepoint SSE ZTNA connector sizing; Falcon Prevent, Insight XDR and Device Control descriptions.
+
+**Partial:**
+- Panorama sizing: figures read, but which mode they apply to did not render.
+- Forcepoint DLP protector RAM: the vendor table is internally inconsistent, so RAM is stored as unknown.
+- Supplemental-server component list and primary fingerprint repository: read from search excerpts only.
+- Falcon OS support and cloud hostnames: from a Dell KB, a secondary source.
+- Prisma Access phishing URL blocking: depends on licence.
+- SaaS Security blocking: policy pages not read.
+
+**Unverified:**
+- CrowdStrike Falcon sensor CPU/RAM/disk (not public).
+- Forcepoint DLP endpoint agent sizing.
+- SQL Server sizing for DLP.
+- Whether Falcon Identity needs a sensor on domain controllers.
+- Cortex XDR lateral-movement detection.
+- NGFW zone segmentation (PAN and Forcepoint) as a sourced capability.
+- Forcepoint DLP endpoint blocking of browser uploads.
+- GlobalProtect app requirements.
+
+The full live list is on the app's **Sources & catalog** tab.
+
+## Known issues, risks, limitations
+- Attack results are a capability-matching model, not a traffic simulation. They ignore placement subtleties (for example, Prisma Access protects mobile users but not HQ users, unless traffic is steered there).
+- Diagrams are auto-laid out, not editable. Long names are truncated (hover for the full text).
+- Vendor docs change; facts carry access dates and need periodic re-checks.
+- `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches part-way through; some pages were read earlier in the session.
+- State is stored in the browser's localStorage; there is no import/export yet.
+
+## How to run
+Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
+
+## Changelog
+- **2026-11-27:** Session 1. Research (Phase 1) plus a working prototype (Phase 2). Three fictional example companies. Fairness fixes after the first test run: protector web-DLP now needs an ICAP proxy; WildFire email analysis removed from phishing step 1; VPN-bypass rule for ZTNA; exfiltration evaluated per channel. Panorama hypervisor list removed (not sourced). Layout toggle added.
+- **2026-11-27:** Project docs created.

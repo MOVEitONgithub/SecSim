@@ -1,0 +1,98 @@
+# SecSim: Security Architecture Simulator
+
+An open-source teaching and client-presentation tool. You describe a customer's current infrastructure, pick products from **Forcepoint**, **Palo Alto Networks** and **CrowdStrike**, and SecSim shows you:
+
+- the **current** and **proposed** architecture as block diagrams (logical flow) and deployment diagrams (which host runs what);
+- whether each product's **documented hardware prerequisites** fit the customer's servers;
+- an **animated attack walk-through** (phishing, ransomware, data exfiltration, shadow SaaS, lateral movement) in two lanes, current vs proposed, showing where each attack is blocked, detected or missed.
+
+> **Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike.** Product names are trademarks of their respective owners. SecSim uses text labels only; it contains no vendor logos or artwork.
+
+## Accuracy and verification policy
+
+Accuracy comes first. Every product fact in [`data/catalog.json`](data/catalog.json) carries a status:
+
+| Status | Meaning |
+|---|---|
+| `VERIFIED` | Confirmed on the cited primary source (vendor documentation) on the access date shown. |
+| `PARTIAL` | Partly confirmed; a note says exactly which part is not. |
+| `UNVERIFIED` | Could not be confirmed. Never presented as fact. The UI shows a red badge. |
+
+Further rules:
+
+- Hardware numbers are never guessed. If a vendor does not publish one, it is stored as `null` and shown as "Unverified".
+- **Attack outcomes are models, not measurements.** Each step names the control that acted and links to its source. Real results depend on licences, configuration and tuning.
+- **Fairness:** the proposed lane keeps all of the customer's current tools (unless you tick "Retired"), so the simulator never hides that the current architecture already catches an attack. The verdict says so explicitly ("Already caught by the current architecture").
+- Capabilities marked `UNVERIFIED` are **excluded** from attack results by default (the conservative choice). A checkbox lets you include them.
+- The customer's **current tools** are generic categories (for example "EDR (other vendor)") with **ASSUMED** typical capabilities. These are a teaching model, not facts about any real product.
+- The three example companies are **fictional**.
+
+## How to run
+
+No build step, no backend, no install.
+
+1. Download or clone the repository.
+2. Open `index.html` in a modern browser (Chrome, Edge, Firefox). Double-clicking the file works.
+3. Log in with `admin` / `admin`.
+
+You can also host it on GitHub Pages: enable Pages for the repository root.
+
+### About the login
+
+The login is a **client-side demo gate only. It is not security.** The credentials are visible in `config.js` to anyone who opens the page source. Never use SecSim to protect real customer data, and do not enter confidential customer details on a shared or public deployment. Your entries are stored only in your own browser (`localStorage`).
+
+### `config.js`
+
+A browser cannot read a real `.env` file, so `config.js` plays that role:
+
+| Setting | Purpose |
+|---|---|
+| `APP_NAME` | Tool name shown on the login page, header and browser tab. Renaming the project is a one-line change here. |
+| `USER_NAME` | Shown as "Welcome, &lt;USER_NAME&gt;". Ships as a placeholder; replace it with your name. |
+| `LOGIN_USER`, `LOGIN_PASSWORD` | The single demo login (default `admin` / `admin`). |
+
+## Current features (what works today)
+
+- **Login** and a welcome screen, plus logout.
+- **Example companies** (header drop-down), all fictional:
+  1. *Fully on-premises* manufacturer: Palo Alto NGFW + Panorama, Forcepoint DLP, Cortex XDR. One host is deliberately undersized, so the hardware check shows a warning.
+  2. *Hybrid* logistics firm: Prisma Access (with ZTNA, the VPN is retired), Palo Alto SaaS Security, Forcepoint DLP, CrowdStrike Falcon and Identity Protection. Its existing EDR already stops ransomware, and the tool says so.
+  3. *Fully cloud* startup: Forcepoint Data Security Cloud (SWG, CASB, ZTNA), CrowdStrike Falcon and Identity Protection.
+- **1. Customer:** edit servers (CPU, RAM, disk, OS/hypervisor, zone), network devices and current security tools; switch the DMZ, Internal and Cloud zones on or off. Mark current tools as retired in the proposal.
+- **2. Products:** 12 products from 3 vendors. The in-depth products (Forcepoint DLP, Forcepoint Data Security Cloud, Palo Alto NGFW/Panorama, Cortex XDR, Prisma Access, CrowdStrike Falcon) have expandable, selectable components, ports and capabilities, each with sources and badges.
+- **3. Diagrams:** block and deployment diagrams for current and proposed, side by side or stacked.
+- **4. Hardware check:** assign each customer-hosted component to a host or to "new host". Requirements on one host are summed and compared to the documented minimum and recommended sizes. OS/hypervisor support and documented co-location rules are checked too. You get "All documented prerequisites fit" when they do, and "Unverified" where vendors publish no figure. Endpoint-agent prerequisites are listed separately.
+- **5. Attack simulation:** five scenarios animated on all four diagrams, with per-step outcome, acting control, verification badge and a plain-language verdict for each lane.
+- **Sources & catalog:** verification counts, every non-verified fact with what is missing, the assumed generic categories, and all sources with access dates.
+
+## Roadmap (planned, not built)
+
+- Close the open verification gaps (see `project-docs/PROJECT_STATUS.md`).
+- Drag-and-drop diagram editing and export to PNG/PDF.
+- More scenarios and more products modelled in depth.
+- Saving and loading customer files (JSON import/export).
+- Further specifications from the project owner before the full simulation is built.
+
+## Contributing to the catalog
+
+1. Edit [`data/catalog.json`](data/catalog.json) (product facts) or [`data/examples.json`](data/examples.json) (example companies).
+2. Every fact needs a `status`, and `VERIFIED` needs at least one entry in `sources`, which points to `catalog.sources` with a URL and an access date. `PARTIAL` and `UNVERIFIED` facts need a `note` explaining what is missing.
+3. Run `node tools/build-data.mjs`. It validates the files and regenerates `data/bundle.js`, which the page loads. Browsers block reading local JSON over `file://`, which is why the bundle exists.
+4. Run `node tools/test-model.mjs`. It runs every example through every scenario and checks the fairness rules.
+5. Optional: `node tools/smoke-browser.mjs <folder>` drives headless Chrome or Edge through every tab and scenario, and saves screenshots.
+6. In the pull request, cite primary sources (vendor documentation), not blogs.
+
+Requires Node.js 18+ for the tools only; the app itself needs nothing but a browser.
+
+## Project files
+
+- `index.html`, `css/styles.css`, `js/app.js`: UI
+- `js/model.js`: pure logic (attack evaluation, hardware check, diagram models)
+- `js/diagrams.js`: SVG renderer and animation
+- `data/`: catalog, examples, generated bundle
+- `tools/`: validator, tests and browser smoke test
+- `project-docs/`: project status and handover notes
+
+## License
+
+MIT. See [LICENSE](LICENSE).
