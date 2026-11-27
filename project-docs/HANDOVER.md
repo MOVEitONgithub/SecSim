@@ -60,6 +60,7 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet`, `endpoints` and `remote-users` (drawn when `remoteUsers` is true). The animation targets `provider.nodeId`, falling back to the zone.
 
 ## Exact state
+- **Project details:** Customer requirements stores `customer.projectName` and `customer.description` alongside the existing company field. Bundled projects start with their scenario title and requirements text. Older saves populate missing fields on open, preserving company names and existing architecture data.
 - **Project deletion:** Each project card has a trash button. A themed modal names the project and requires confirmation. Cancel or Escape leaves it in place. Deleted examples are stored as null entries in `secsim_projects_v1` so the bundled data does not repopulate their cards. A failed storage write leaves the project in place and shows an error in the dialog.
 - **Project navigation:** Login opens the project picker. The example cards and the dashed **New project** card open Customer requirements. **Projects** returns to the picker. The modelling notice closes the signed-in page.
 - **Persistence:** Per-project state is stored in browser localStorage under `secsim_projects_v1`. If that key is absent, the picker loads the previous single workspace from `secsim_state_v1`. Edits autosave, and **Save project** writes the same state and reports success or failure.

@@ -123,6 +123,7 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Replaced the read-only project introduction with editable project name, company name and written requirements. Both names appear on the project cards.
 - **2026-11-27:** Added trash buttons to project cards and a light/dark confirmation dialog. Confirmed deletions persist for both custom and example projects.
 - **2026-11-27:** Added the project landing page, per-project saving, responsive diagram comparison, and footer placement for the modelling notice.
 - **2026-11-27:** Step 3 added the Traffic paths tab:

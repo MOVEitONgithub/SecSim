@@ -54,11 +54,16 @@
   var IDX = CAT ? M.index(CAT) : null;
   var state = null, projects, started = false;
 
+  function defaultProjectName(ex) {
+    return ex ? ex.label.replace(/^\d+\.\s*/, "") : "Untitled project";
+  }
   function stateFromExample(ex) {
     return {
       exampleId: ex.id,
       customer: {
+        projectName: defaultProjectName(ex),
         company: ex.company,
+        description: ex.story,
         zones: { dmz: ex.zones.indexOf("dmz") >= 0, internal: ex.zones.indexOf("internal") >= 0, cloud: ex.zones.indexOf("cloud") >= 0 },
         servers: JSON.parse(JSON.stringify(ex.servers)), network: JSON.parse(JSON.stringify(ex.network)), tools: JSON.parse(JSON.stringify(ex.tools))
       },
@@ -67,7 +72,7 @@
     };
   }
   function blankState() {
-    return { exampleId: null, customer: { company: "New customer", zones: { dmz: true, internal: true, cloud: false }, servers: [], network: [], tools: [] },
+    return { exampleId: null, customer: { projectName: "", company: "", description: "", zones: { dmz: true, internal: true, cloud: false }, servers: [], network: [], tools: [] },
       proposed: { products: [], components: {}, placement: {} }, includeUnverified: false };
   }
   function persistProjects(next) {
@@ -171,21 +176,22 @@
       return;
     }
     var cards = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
-      var saved = projects[ex.id];
-      return projectCard(ex.id, saved ? saved.customer.company : ex.company, ex.label);
+      var customer = projects[ex.id] ? projects[ex.id].customer : ex;
+      return projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company);
     });
     Object.keys(projects).filter(function (id) { return !EX.some(function (ex) { return ex.id === id; }); }).forEach(function (id) {
-      cards.push(projectCard(id, projects[id].customer.company, "Custom project"));
+      var customer = projects[id].customer;
+      cards.push(projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company));
     });
     $("projectCards").innerHTML = cards.join("") +
       '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>';
     window.scrollTo(0, 0);
     $("welcome").focus();
   }
-  function projectCard(id, name, label) {
+  function projectCard(id, name, company) {
     var title = esc(name || "Untitled project");
     return '<div class="project-tile"><button class="project-card" type="button" data-project="' + esc(id) + '"><strong>' +
-      title + '</strong><span>' + esc(label) + '</span></button>' +
+      title + '</strong><span>' + esc(company || "Company name pending") + '</span></button>' +
       '<button class="ghost project-delete" type="button" data-delete-project="' + esc(id) + '" aria-label="Delete ' + title + '">' +
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';
   }
@@ -198,13 +204,16 @@
     }
     var ex = EX.find(function (example) { return example.id === id; });
     state = projects[id] || (projects[id] = stateFromExample(ex));
+    var customer = state.customer;
+    customer.projectName ??= ex ? defaultProjectName(ex) : customer.company || "";
+    customer.description ??= ex ? ex.story : "";
     $("projects").classList.add("hidden");
     $("workspace").classList.remove("hidden");
     $("projectsButton").hidden = false;
     save();
     switchTab("customer");
     window.scrollTo(0, 0);
-    $("companyLine").focus();
+    $("projectHeading").focus();
   }
   function switchTab(t) {
     stopAnim(); stopPathAnim();
@@ -216,8 +225,12 @@
     });
     render(t);
   }
+  function updateProjectHeading() {
+    $("projectHeading").textContent = state.customer.projectName || "Untitled project";
+    $("companyLine").textContent = state.customer.company;
+  }
   function render(t) {
-    $("companyLine").textContent = state.customer.company || "Untitled project";
+    updateProjectHeading();
     ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, paths: renderPaths, sources: renderSources })[t]();
   }
 
@@ -225,12 +238,13 @@
   var ZONES_SRV = ["dmz", "internal", "cloud"], ZONES_NET = ["perimeter", "dmz", "internal", "cloud"], NET_TYPES = ["router", "firewall", "switch"];
   function opts(list, v, labels) { return list.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? " selected" : "") + ">" + esc(labels ? labels[o] : o) + "</option>"; }).join(""); }
   function renderCustomer() {
-    var c = state.customer, ex = EX.filter(function (e) { return e.id === state.exampleId; })[0];
+    var c = state.customer;
     var catLabels = {}; Object.keys(CAT.genericControls).forEach(function (k) { if (k[0] !== "_") catLabels[k] = CAT.genericControls[k].label; });
-    var h = "";
-    if (ex) h += '<div class="panel"><h3>Example: ' + esc(ex.company) + '</h3><div class="story">' + esc(ex.story) + "<br><br><b>Teaching note:</b> " + esc(ex.teachingNote) + '</div><p class="hint" style="margin-top:8px">' + esc(DATA.examples._note) + "</p></div>";
-    h += '<div class="panel"><h3>Company and network zones</h3><p class="hint">Enter what the customer has today. The Internet and Perimeter zones always exist.</p><div class="row">' +
-      '<input style="max-width:360px" data-path="company" value="' + esc(c.company) + '" placeholder="Company name">' +
+    var h = '<div class="panel"><h3>Project details</h3><div class="grid2 project-details">' +
+      '<label>Project name<input data-path="projectName" value="' + esc(c.projectName) + '"></label>' +
+      '<label>Company name<input data-path="company" value="' + esc(c.company) + '"></label>' +
+      '<label class="project-description">Description (written requirements)<textarea data-path="description" rows="5">' + esc(c.description) + '</textarea></label></div></div>';
+    h += '<div class="panel"><h3>Network zones</h3><p class="hint">Enter what the customer has today. The Internet and Perimeter zones always exist.</p><div class="row">' +
       ["dmz", "internal", "cloud"].map(function (z) { return '<label class="row" style="gap:5px"><input type="checkbox" data-zone="' + z + '"' + (c.zones[z] ? " checked" : "") + "> " + ({ dmz: "DMZ", internal: "Internal / datacentre", cloud: "Cloud / IaaS" })[z] + "</label>"; }).join("") + "</div></div>";
 
     h += '<div class="panel"><h3>Servers</h3><p class="hint">For a virtualisation host, enter its <b>spare</b> capacity and the hypervisor as the OS (e.g. "VMware ESXi 8.0"). Components placed on it run as separate VMs.</p><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Zone</th><th>CPU cores</th><th>RAM GB</th><th>Disk GB</th><th>OS / hypervisor</th><th></th></tr></thead><tbody>' +
@@ -265,7 +279,7 @@
         if (oldName != null) Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === oldName) state.proposed.placement[k] = t.value; });
         if (parts[0] === "tools" && parts[2] === "category") { save(); renderCustomer(); return; }
       }
-      save(); $("companyLine").textContent = state.customer.company || "Untitled project";
+      save(); updateProjectHeading();
     };
     el.onclick = function (e) {
       var t = e.target;
