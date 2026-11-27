@@ -42,7 +42,7 @@ You can also host it on GitHub Pages: enable Pages for the repository root.
 
 The login is a **client-side demo gate only. It is not security.** The credentials are visible in `config.js` to anyone who opens the page source. Never use SecSim to protect real customer data, and do not enter confidential customer details on a shared or public deployment. Your entries are stored only in your own browser (`localStorage`).
 
-### `config.js`
+### `config.js`  HI
 
 A browser cannot read a real `.env` file, so `config.js` plays that role:
 
