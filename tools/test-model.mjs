@@ -21,6 +21,7 @@ export function stateFromExample(ex) {
       company: ex.company,
       zones: { dmz: ex.zones.includes("dmz"), internal: ex.zones.includes("internal"), cloud: ex.zones.includes("cloud") },
       servers: ex.servers.map((s) => ({ ...s })), network: ex.network.map((n) => ({ ...n })), tools: ex.tools.map((t) => ({ ...t })),
+      logical: ex.logical ? JSON.parse(JSON.stringify(ex.logical)) : undefined,
     },
     proposed: { products: [...ex.proposed.products], components: JSON.parse(JSON.stringify(ex.proposed.components)), placement: { ...ex.proposed.placement } },
     includeUnverified: false,
@@ -81,6 +82,28 @@ for (const ex of examples.examples) {
   if (ex.id === "cloud") {
     assert(!T.current.flows.some((f) => f.hairpin) && !T.proposed.flows.some((f) => f.hairpin), "cloud: no hairpins expected");
     assert(T.current.bypasses.some((b) => b.id === "no-remote-control"), "cloud: current remote users bypass all network controls");
+  }
+
+  // Block diagram (channel layout) and cabled deployment.
+  for (const lane of ["current", "proposed"]) {
+    const bm = M.blockModel(st, catalog, lane), dm = M.deployModel(st, catalog, lane);
+    assert(bm.logical, `${ex.id}: example should use a channel layout`);
+    const gaps = bm.blocks.filter((b) => b.gap);
+    if (lane === "current") assert(gaps.every((b) => b.gapState === "open"), `${ex.id}: all gaps are open in the current lane`);
+    else console.log(`  gaps closed in proposal: ${gaps.filter((b) => b.gapState === "addressed").map((b) => b.id).join(", ") || "none"} | open: ${gaps.filter((b) => b.gapState !== "addressed").map((b) => b.id).join(", ") || "none"}`);
+    const ids = new Set(dm.items.map((i) => i.id));
+    for (const it of dm.items) if (it.parent) assert(ids.has(it.parent), `${ex.id}/${lane}: ${it.id} links to missing ${it.parent}`);
+    assert(dm.items.filter((i) => i.parent).length >= dm.items.length - 2, `${ex.id}/${lane}: almost every device should be connected`);
+  }
+  if (ex.id === "channels") {
+    const bm = M.blockModel(st, catalog, "proposed"), g = (id) => bm.blocks.find((b) => b.id === id).gapState;
+    assert(g("apigw") === "open", "channels: BOLA gap must stay open (no product fixes it)");
+    assert(g("staff") === "addressed" && g("ad") === "addressed" && g("mail") === "addressed", "channels: EDR, identity and email DLP gaps closed");
+    const dm = M.deployModel(st, catalog, "current"), it = (id) => dm.items.find((i) => i.id === id);
+    assert(it("srv-DB-01").parent === "net-Data switch" && !it("srv-DB-01").inferred, "channels: DB-01 cabled to the data switch");
+    assert(it("net-Data switch").parent === "net-Core switch", "channels: data switch uplinks to core switch");
+    assert(it("endpoints").parent === "net-Access switch", "channels: endpoints on the access switch");
+    assert(it("srv-WAF-01").chips.some((c) => c.id === "tool-0"), "channels: WAF tool shown on WAF-01");
   }
 
   if (ex.id === "onprem") assert(hw.hosts.find((h) => h.server.name === "ESX-02").worst === "exceeds", "onprem: ESX-02 should be flagged as exceeding");

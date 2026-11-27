@@ -65,7 +65,8 @@
         company: ex.company,
         description: ex.story,
         zones: { dmz: ex.zones.indexOf("dmz") >= 0, internal: ex.zones.indexOf("internal") >= 0, cloud: ex.zones.indexOf("cloud") >= 0 },
-        servers: JSON.parse(JSON.stringify(ex.servers)), network: JSON.parse(JSON.stringify(ex.network)), tools: JSON.parse(JSON.stringify(ex.tools))
+        servers: JSON.parse(JSON.stringify(ex.servers)), network: JSON.parse(JSON.stringify(ex.network)), tools: JSON.parse(JSON.stringify(ex.tools)),
+        logical: ex.logical ? JSON.parse(JSON.stringify(ex.logical)) : undefined
       },
       proposed: JSON.parse(JSON.stringify(ex.proposed)),
       includeUnverified: false
@@ -204,6 +205,8 @@
     }
     var ex = EX.find(function (example) { return example.id === id; });
     state = projects[id] || (projects[id] = stateFromExample(ex));
+    // Projects saved before channel layouts existed: adopt the example's layout once (null = removed on purpose).
+    if (ex && ex.logical && state.customer && state.customer.logical === undefined) { state.customer.logical = JSON.parse(JSON.stringify(ex.logical)); save(); }
     var customer = state.customer;
     customer.projectName ??= ex ? defaultProjectName(ex) : customer.company || "";
     customer.description ??= ex ? ex.story : "";
@@ -240,6 +243,11 @@
   function renderCustomer() {
     var c = state.customer;
     var catLabels = {}; Object.keys(CAT.genericControls).forEach(function (k) { if (k[0] !== "_") catLabels[k] = CAT.genericControls[k].label; });
+    var devNames = c.network.map(function (n) { return n.name; }), srvNames = c.servers.map(function (s) { return s.name; });
+    function sel(path, value, options, labels, blank) {
+      return '<select data-path="' + path + '">' + (blank !== undefined ? '<option value="">' + esc(blank) + "</option>" : "") +
+        options.map(function (o) { return '<option value="' + esc(o) + '"' + (o === value ? " selected" : "") + ">" + esc(labels ? labels[o] || o : o) + "</option>"; }).join("") + "</select>";
+    }
     var h = '<div class="panel"><h3>Project details</h3><div class="grid2 project-details">' +
       '<label>Project name<input data-path="projectName" value="' + esc(c.projectName) + '"></label>' +
       '<label>Company name<input data-path="company" value="' + esc(c.company) + '"></label>' +
@@ -247,24 +255,27 @@
     h += '<div class="panel"><h3>Network zones</h3><p class="hint">Enter what the customer has today. The Internet and Perimeter zones always exist.</p><div class="row">' +
       ["dmz", "internal", "cloud"].map(function (z) { return '<label class="row" style="gap:5px"><input type="checkbox" data-zone="' + z + '"' + (c.zones[z] ? " checked" : "") + "> " + ({ dmz: "DMZ", internal: "Internal / datacentre", cloud: "Cloud / IaaS" })[z] + "</label>"; }).join("") + "</div></div>";
 
-    h += '<div class="panel"><h3>Servers</h3><p class="hint">For a virtualisation host, enter its <b>spare</b> capacity and the hypervisor as the OS (e.g. "VMware ESXi 8.0"). Components placed on it run as separate VMs.</p><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Zone</th><th>CPU cores</th><th>RAM GB</th><th>Disk GB</th><th>OS / hypervisor</th><th></th></tr></thead><tbody>' +
+    h += '<div class="panel"><h3>Servers</h3><p class="hint">For a virtualisation host, enter its <b>spare</b> capacity and the hypervisor as the OS (e.g. "VMware ESXi 8.0"). Components placed on it run as separate VMs. <b>Plugs into</b> sets the switch the server is cabled to; it is used in the deployment diagram.</p><table class="t"><thead><tr><th>Name</th><th>Role</th><th>Zone</th><th>CPU cores</th><th>RAM GB</th><th>Disk GB</th><th>OS / hypervisor</th><th>Plugs into</th><th></th></tr></thead><tbody>' +
       c.servers.map(function (s, i) {
-        return "<tr><td><input data-path=\"servers." + i + '.name" value="' + esc(s.name) + '"></td><td><input data-path="servers.' + i + '.role" value="' + esc(s.role) + '"></td><td><select data-path="servers.' + i + '.zone">' + opts(ZONES_SRV, s.zone) + "</select></td>" +
+        return "<tr><td><input data-path=\"servers." + i + '.name" value="' + esc(s.name) + '"></td><td><input data-path="servers.' + i + '.role" value="' + esc(s.role) + '"></td><td>' + sel("servers." + i + ".zone", s.zone, ZONES_SRV) + "</td>" +
           ["cpu", "ramGB", "diskGB"].map(function (k) { return '<td class="num"><input type="number" min="0" data-num="1" data-path="servers.' + i + "." + k + '" value="' + esc(s[k]) + '"></td>'; }).join("") +
-          '<td><input data-path="servers.' + i + '.os" value="' + esc(s.os) + '"></td><td><button class="ghost small" data-del="servers.' + i + '">Remove</button></td></tr>';
+          '<td><input data-path="servers.' + i + '.os" value="' + esc(s.os) + '"></td><td>' + sel("servers." + i + ".switch", s.switch || "", devNames, null, "(default)") + '</td><td><button class="ghost small" data-del="servers.' + i + '">Remove</button></td></tr>';
       }).join("") + '</tbody></table><button class="ghost small" data-add="servers" style="margin-top:8px">+ Add server</button></div>';
 
-    h += '<div class="grid2"><div class="panel"><h3>Network devices</h3><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Zone</th><th></th></tr></thead><tbody>' +
+    h += '<div class="grid2"><div class="panel"><h3>Network devices</h3><p class="hint"><b>Uplink</b> is the device each one is cabled to (the edge router usually uplinks to "Internet"). "(default)" lets SecSim infer it, and the diagram shows inferred links as dotted.</p><table class="t"><thead><tr><th>Name</th><th>Type</th><th>Zone</th><th>Uplink</th><th></th></tr></thead><tbody>' +
       c.network.map(function (n, i) {
-        return '<tr><td><input data-path="network.' + i + '.name" value="' + esc(n.name) + '"></td><td><select data-path="network.' + i + '.type">' + opts(NET_TYPES, n.type) + '</select></td><td><select data-path="network.' + i + '.zone">' + opts(ZONES_NET, n.zone) + '</select></td><td><button class="ghost small" data-del="network.' + i + '">Remove</button></td></tr>';
+        return '<tr><td><input data-path="network.' + i + '.name" value="' + esc(n.name) + '"></td><td>' + sel("network." + i + ".type", n.type, NET_TYPES) + "</td><td>" + sel("network." + i + ".zone", n.zone, ZONES_NET) +
+          "</td><td>" + sel("network." + i + ".uplink", n.uplink || "", ["Internet"].concat(devNames.filter(function (d) { return d !== n.name; })), null, "(default)") + '</td><td><button class="ghost small" data-del="network.' + i + '">Remove</button></td></tr>';
       }).join("") + '</tbody></table><button class="ghost small" data-add="network" style="margin-top:8px">+ Add device</button></div>';
 
-    h += '<div class="panel"><h3>Current security tools</h3><p class="hint">Pick the closest category. Each category\'s capabilities are <span class="badge ASSUMED">ASSUMED</span> for a typical tool and are kept in the proposed lane too, unless you tick "Retired".</p><table class="t"><thead><tr><th>Name</th><th>Category</th><th title="Removed in the proposed architecture">Retired</th><th></th></tr></thead><tbody>' +
+    h += '<div class="panel"><h3>Current security tools</h3><p class="hint">Pick the closest category. Each category\'s capabilities are <span class="badge ASSUMED">ASSUMED</span> for a typical tool and are kept in the proposed lane too, unless you tick "Retired". <b>Runs on</b> places the tool on a server or device in the deployment diagram.</p><table class="t"><thead><tr><th>Name</th><th>Category</th><th>Runs on</th><th title="Removed in the proposed architecture">Retired</th><th></th></tr></thead><tbody>' +
       c.tools.map(function (t, i) {
         var g = CAT.genericControls[t.category];
-        return '<tr><td><input data-path="tools.' + i + '.name" value="' + esc(t.name) + '"><span class="muted" style="font-size:11.5px">' + esc(g ? (g.caps.length ? "Assumed: " + g.caps.map(function (x) { return x.cap + " (" + x.outcome + ")"; }).join(", ") : (g.risk || "No modelled protective capability.")) : "") + '</span></td><td><select data-path="tools.' + i + '.category">' + opts(Object.keys(catLabels), t.category, catLabels) +
-          '</select></td><td><input type="checkbox" data-retire="' + i + '"' + (t.retired ? " checked" : "") + '></td><td><button class="ghost small" data-del="tools.' + i + '">Remove</button></td></tr>';
+        return '<tr><td><input data-path="tools.' + i + '.name" value="' + esc(t.name) + '"><span class="muted" style="font-size:11.5px">' + esc(g ? (g.caps.length ? "Assumed: " + g.caps.map(function (x) { return x.cap + " (" + x.outcome + ")"; }).join(", ") : (g.risk || "No modelled protective capability.")) : "") + "</span></td><td>" + sel("tools." + i + ".category", t.category, Object.keys(catLabels), catLabels) +
+          "</td><td>" + sel("tools." + i + ".host", t.host || "", srvNames.concat(devNames), null, "(not recorded)") + '</td><td><input type="checkbox" data-retire="' + i + '"' + (t.retired ? " checked" : "") + '></td><td><button class="ghost small" data-del="tools.' + i + '">Remove</button></td></tr>';
       }).join("") + '</tbody></table><button class="ghost small" data-add="tools" style="margin-top:8px">+ Add tool</button></div></div>';
+
+    h += logicalEditor(c, sel);
     var el = $("tab-customer");
     el.innerHTML = h;
     el.onchange = function (e) {
@@ -273,27 +284,99 @@
       else if (t.hasAttribute("data-retire")) { state.customer.tools[+t.getAttribute("data-retire")].retired = t.checked; }
       else if (p) {
         var parts = p.split("."), o = state.customer;
-        for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
-        var oldName = parts[0] === "servers" && parts[2] === "name" ? o.name : null;
-        o[parts[parts.length - 1]] = t.hasAttribute("data-num") ? (t.value === "" ? null : Number(t.value)) : t.value;
-        if (oldName != null) Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === oldName) state.proposed.placement[k] = t.value; });
-        if (parts[0] === "tools" && parts[2] === "category") { save(); renderCustomer(); return; }
+        for (var i = 0; i < parts.length - 1; i++) { if (o[parts[i]] == null) o[parts[i]] = {}; o = o[parts[i]]; }
+        var key = parts[parts.length - 1];
+        var oldName = (parts[0] === "servers" || parts[0] === "network") && key === "name" ? o.name : null;
+        var v = t.hasAttribute("data-num") ? (t.value === "" ? null : Number(t.value)) : t.hasAttribute("data-list") ? t.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean) : t.value;
+        o[key] = v;
+        if (oldName != null && oldName !== t.value) renameRefs(parts[0], oldName, t.value);
+        if ((parts[0] === "tools" && key === "category") || oldName != null || parts[0] === "logical") { save(); renderCustomer(); return; }
       }
       save(); updateProjectHeading();
     };
     el.onclick = function (e) {
       var t = e.target;
+      if (t.hasAttribute("data-logical-create")) { state.customer.logical = defaultLogical(); save(); renderCustomer(); return; }
+      if (t.hasAttribute("data-logical-remove")) { if (confirm("Remove the channel layout? The block diagram falls back to the automatic zone view.")) { state.customer.logical = null; save(); renderCustomer(); } return; }
       if (t.hasAttribute("data-add")) {
-        var k = t.getAttribute("data-add");
-        state.customer[k].push(k === "servers" ? { name: "SRV-" + (state.customer.servers.length + 1), role: "", zone: "internal", cpu: 4, ramGB: 16, diskGB: 200, os: "Windows Server 2022" }
-          : k === "network" ? { name: "Device " + (state.customer.network.length + 1), type: "switch", zone: "internal" } : { name: "New tool", category: "firewall" });
+        var k = t.getAttribute("data-add"), arr = getPath(state.customer, k), L = state.customer.logical;
+        var item = k === "servers" ? { name: "SRV-" + (state.customer.servers.length + 1), role: "", zone: "internal", cpu: 4, ramGB: 16, diskGB: 200, os: "Windows Server 2022" }
+          : k === "network" ? { name: "Device " + (state.customer.network.length + 1), type: "switch", zone: "internal" }
+          : k === "tools" ? { name: "New tool", category: "firewall" }
+          : k === "logical.columns" ? { key: "col" + (L.columns.length + 1) + "-" + Date.now().toString(36).slice(-3), label: "New zone", tone: "internal" }
+          : k === "logical.rows" ? "Channel " + (L.rows.length + 1)
+          : k === "logical.blocks" ? { id: "b-" + Date.now().toString(36), label: "New block", col: L.columns[0] ? L.columns[0].key : "", row: 0 }
+          : k === "logical.links" ? [L.blocks[0] ? L.blocks[0].id : "", L.blocks[1] ? L.blocks[1].id : ""] : null;
+        if (arr && item !== null) arr.push(item);
         save(); renderCustomer();
       } else if (t.hasAttribute("data-del")) {
-        var d = t.getAttribute("data-del").split("."), removed = state.customer[d[0]].splice(+d[1], 1)[0];
-        if (d[0] === "servers") Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === removed.name) delete state.proposed.placement[k]; });
+        var d = t.getAttribute("data-del"), cut = d.lastIndexOf("."), list = getPath(state.customer, d.slice(0, cut)), idx = +d.slice(cut + 1);
+        var removed = list.splice(idx, 1)[0], LG = state.customer.logical;
+        if (d.indexOf("servers.") === 0) Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === removed.name) delete state.proposed.placement[k]; });
+        if (d.indexOf("logical.blocks.") === 0) LG.links = LG.links.filter(function (l) { return l[0] !== removed.id && l[1] !== removed.id; });
+        if (d.indexOf("logical.columns.") === 0) { var gone = LG.blocks.filter(function (b) { return b.col === removed.key; }).map(function (b) { return b.id; });
+          LG.blocks = LG.blocks.filter(function (b) { return b.col !== removed.key; }); LG.links = LG.links.filter(function (l) { return gone.indexOf(l[0]) < 0 && gone.indexOf(l[1]) < 0; }); }
+        if (d.indexOf("logical.rows.") === 0) { var gr = LG.blocks.filter(function (b) { return (b.row || 0) === idx; }).map(function (b) { return b.id; });
+          LG.blocks = LG.blocks.filter(function (b) { return (b.row || 0) !== idx; }); LG.blocks.forEach(function (b) { if ((b.row || 0) > idx) b.row--; });
+          LG.links = LG.links.filter(function (l) { return gr.indexOf(l[0]) < 0 && gr.indexOf(l[1]) < 0; }); }
         save(); renderCustomer();
       }
     };
+  }
+  function getPath(o, path) { path.split(".").forEach(function (k) { o = o == null ? o : o[k]; }); return o; }
+  // Keep references consistent when a server or device is renamed.
+  function renameRefs(kind, oldName, newName) {
+    var c = state.customer;
+    if (kind === "servers") {
+      Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === oldName) state.proposed.placement[k] = newName; });
+      c.tools.forEach(function (t) { if (t.host === oldName) t.host = newName; });
+      if (c.logical) c.logical.blocks.forEach(function (b) { b.refs = (b.refs || []).map(function (r) { return r === "srv-" + oldName ? "srv-" + newName : r; }); });
+    } else {
+      c.network.forEach(function (n) { if (n.uplink === oldName) n.uplink = newName; });
+      c.servers.forEach(function (s) { if (s.switch === oldName) s.switch = newName; });
+      c.tools.forEach(function (t) { if (t.host === oldName) t.host = newName; });
+    }
+  }
+  function defaultLogical() {
+    var z = state.customer.zones, cols = [{ key: "external", label: "External", tone: "internet" }, { key: "perimeter", label: "Perimeter", tone: "perimeter" }];
+    if (z.dmz) cols.push({ key: "dmz", label: "DMZ", tone: "dmz" });
+    if (z.internal) cols.push({ key: "internal", label: "Internal network", tone: "internal" }, { key: "data", label: "Data and identity", tone: "data" });
+    if (z.cloud) cols.push({ key: "cloud", label: "Cloud", tone: "cloud" });
+    var has = function (k) { return cols.some(function (c) { return c.key === k; }); };
+    return { columns: cols, rows: ["Channel 1"], blocks: [], links: [], caption: "",
+      zoneMap: { internet: "external", perimeter: "perimeter", dmz: has("dmz") ? "dmz" : "perimeter", internal: has("internal") ? "internal" : cols[cols.length - 1].key,
+        endpoint: has("internal") ? "internal" : "external", cloud: has("cloud") ? "cloud" : has("data") ? "data" : cols[cols.length - 1].key } };
+  }
+  function logicalEditor(c, sel) {
+    var L = c.logical;
+    if (!L) return '<div class="panel"><h3>Block diagram: channels and flows</h3><p class="hint">This project uses the automatic zone view. Create a channel layout to draw the block diagram like a slide: zone columns, one row per channel, arrows between the actual blocks, and the assumed gaps in red.</p><button class="primary" data-logical-create="1">Create channel layout</button></div>';
+    var colKeys = L.columns.map(function (x) { return x.key; }), colLabels = {}; L.columns.forEach(function (x) { colLabels[x.key] = x.label; });
+    var rowIdx = L.rows.map(function (_, i) { return String(i); }), rowLabels = {}; L.rows.forEach(function (r, i) { rowLabels[i] = (i + 1) + ". " + r; });
+    var blockIds = L.blocks.map(function (b) { return b.id; }), blockLabels = {}; L.blocks.forEach(function (b) { blockLabels[b.id] = b.label; });
+    var TONES = ["internet", "perimeter", "dmz", "internal", "data", "cloud"];
+    var h = '<div class="panel"><h3>Block diagram: channels and flows</h3><p class="hint">Columns are zones, rows are channels (for example chatbot, API, email). Each block sits in one column and row; a second block in the same cell uses slot 1. Arrows follow the <b>Flows</b> list. A <b>gap</b> is an assumed weakness: list the capabilities that would close it (for example <code>edr-detect</code>, <code>dlp-email</code>), and the proposed lane shows it as closed only when a selected product provides one. <b>Stands for</b> links a block to diagram ids (<code>srv-NAME</code>, <code>tool-N</code>, <code>endpoints</code>, <code>internet</code>) so the attack and path animations land on it.</p>';
+    h += '<div class="grid2"><div><div class="dlabel">Columns (zones)</div><table class="t"><tbody>' + L.columns.map(function (x, i) {
+      return '<tr><td><input data-path="logical.columns.' + i + '.label" value="' + esc(x.label) + '"></td><td>' + sel("logical.columns." + i + ".tone", x.tone, TONES) + '</td><td><button class="ghost small" data-del="logical.columns.' + i + '">Remove</button></td></tr>';
+    }).join("") + '</tbody></table><button class="ghost small" data-add="logical.columns">+ Column</button></div>';
+    h += '<div><div class="dlabel">Rows (channels)</div><table class="t"><tbody>' + L.rows.map(function (r, i) {
+      return '<tr><td><input data-path="logical.rows.' + i + '" value="' + esc(r) + '"></td><td><button class="ghost small" data-del="logical.rows.' + i + '">Remove</button></td></tr>';
+    }).join("") + '</tbody></table><button class="ghost small" data-add="logical.rows">+ Row</button>' +
+      '<div class="dlabel" style="margin-top:10px">Physical zone → column (used by animations)</div><div class="row">' + ["internet", "perimeter", "dmz", "internal", "endpoint", "cloud"].map(function (pz) {
+        return '<label class="aitem">' + pz + sel("logical.zoneMap." + pz, (L.zoneMap || {})[pz] || "", colKeys, colLabels, "-") + "</label>";
+      }).join("") + "</div></div></div>";
+    h += '<div class="dlabel" style="margin-top:12px">Blocks</div><table class="t"><thead><tr><th>Label</th><th>Column</th><th>Row</th><th>Slot</th><th>Gap (red note)</th><th>Capabilities that close it</th><th>Stands for</th><th></th></tr></thead><tbody>' + L.blocks.map(function (b, i) {
+      return '<tr><td><input data-path="logical.blocks.' + i + '.label" value="' + esc(b.label) + '"></td><td>' + sel("logical.blocks." + i + ".col", b.col, colKeys, colLabels) + "</td><td>" +
+        '<select data-num="1" data-path="logical.blocks.' + i + '.row">' + rowIdx.map(function (r) { return '<option value="' + r + '"' + (+r === (b.row || 0) ? " selected" : "") + ">" + esc(rowLabels[r]) + "</option>"; }).join("") + "</select></td>" +
+        '<td class="num"><input type="number" min="0" max="3" data-num="1" data-path="logical.blocks.' + i + '.slot" value="' + esc(b.slot || 0) + '"></td>' +
+        '<td><input data-path="logical.blocks.' + i + '.gap.text" value="' + esc(b.gap ? b.gap.text : "") + '" placeholder="none"></td>' +
+        '<td><input data-list="1" data-path="logical.blocks.' + i + '.gap.caps" value="' + esc(b.gap && b.gap.caps ? b.gap.caps.join(", ") : "") + '"></td>' +
+        '<td><input data-list="1" data-path="logical.blocks.' + i + '.refs" value="' + esc((b.refs || []).join(", ")) + '"></td><td><button class="ghost small" data-del="logical.blocks.' + i + '">Remove</button></td></tr>';
+    }).join("") + '</tbody></table><button class="ghost small" data-add="logical.blocks">+ Block</button>';
+    h += '<div class="dlabel" style="margin-top:12px">Flows (arrows)</div><table class="t"><tbody>' + L.links.map(function (l, i) {
+      return "<tr><td>" + sel("logical.links." + i + ".0", l[0], blockIds, blockLabels) + '</td><td class="muted">→</td><td>' + sel("logical.links." + i + ".1", l[1], blockIds, blockLabels) + '</td><td><button class="ghost small" data-del="logical.links.' + i + '">Remove</button></td></tr>';
+    }).join("") + '</tbody></table><button class="ghost small" data-add="logical.links">+ Flow</button>';
+    h += '<div class="row" style="margin-top:12px"><label class="aitem" style="flex:1">Caption under the diagram<input data-path="logical.caption" value="' + esc(L.caption || "") + '"></label><button class="ghost small" data-logical-remove="1">Remove channel layout</button></div></div>';
+    return h;
   }
 
   // ---------------- 2. Products ----------------
@@ -360,16 +443,20 @@
       document.querySelector("#tab-" + tab + " .lanes").className = lanesClass(tab);
     });
   }
+  function cableLegend() {
+    function ln(dash) { return '<svg width="30" height="8" aria-hidden="true"><line x1="0" y1="4" x2="30" y2="4" stroke="currentColor" stroke-width="2"' + (dash ? ' stroke-dasharray="' + dash + '"' : "") + "/></svg>"; }
+    return '<div class="cable-legend"><span>' + ln("") + 'Recorded link</span><span>' + ln("2 3") + 'Default link (not recorded: set Uplink / Plugs into in the Customer tab)</span><span>' + ln("5 4") + "Over the Internet, logical or planned</span></div>";
+  }
   function laneHtml(lane, extra) {
     return '<div class="panel lane ' + lane + '"><h3><span class="dot"></span>' + (lane === "current" ? "Current architecture" : "Proposed architecture") + '</h3>' +
-      '<div class="dlabel">Block diagram (logical flow)</div><div id="' + lane + '-block"></div>' +
-      '<div class="dlabel">Deployment diagram (hosts, devices and where each component runs)</div><div id="' + lane + '-deploy"></div>' + (extra || "") + "</div>";
+      '<div class="dlabel">Block diagram (channels and flows)</div><div id="' + lane + '-block"></div>' +
+      '<div class="dlabel">Deployment diagram (physical devices, how they are cabled, and what runs where)</div>' + cableLegend() + '<div id="' + lane + '-deploy"></div>' + (extra || "") + "</div>";
   }
   function drawLanes() {
     var out = {};
     ["current", "proposed"].forEach(function (lane) {
       out[lane] = {
-        block: DG.render($(lane + "-block"), M.blockModel(state, CAT, lane), { uid: ++uid, title: lane + " block diagram" }),
+        block: DG.render($(lane + "-block"), M.blockModel(state, CAT, lane), { uid: ++uid, title: lane + " block diagram", srcLinks: srcLinks }),
         deploy: DG.render($(lane + "-deploy"), M.deployModel(state, CAT, lane), { uid: ++uid, title: lane + " deployment diagram" })
       };
     });

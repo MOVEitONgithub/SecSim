@@ -1,6 +1,6 @@
 # SecSim: Handover for the next model or session
 
-_Last updated: 2026-11-27, Step 3 (traffic paths). Read this, then `PROJECT_STATUS.md`._
+_Last updated: 2026-11-27, Step 4 (slide-style block diagram, cabled deployment). Read this, then `PROJECT_STATUS.md`._
 
 ## Purpose and owner preferences
 SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
@@ -21,7 +21,7 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 | `index.html` | Page shell: login, project picker, workspace tabs, and footer notices. |
 | `config.js` | `APP_NAME`, `USER_NAME`, `LOGIN_USER`, `LOGIN_PASSWORD` (demo gate, not security). |
 | `css/styles.css` | Light and dark theme tokens, outcome colors, and the deployment topology palette. |
-| `js/model.js` | **Pure logic, no DOM.** `selectedComps`, `laneControls`, `evaluate` (attack), `compare` (verdict text), `hardwareCheck`, `blockModel`, `deployModel`, `netParams`, `trafficAnalysis` (paths, hairpins, metrics, bypasses, pinning). UMD: `window.SecSimModel` or `module.exports`. |
+| `js/model.js` | **Pure logic, no DOM.** `selectedComps`, `laneControls`, `evaluate` (attack), `compare` (verdict text), `hardwareCheck`, `blockModel` (delegates to `logicalModel` when `customer.logical` has blocks), `logicalModel`, `deployModel` (graph: items with `parent` links), `netParams`, `trafficAnalysis` (paths, hairpins, metrics, bypasses, pinning). UMD: `window.SecSimModel` or `module.exports`. |
 | `js/diagrams.js` | `SecSimDiagrams.render(container, model, {uid})` renders SVG block diagrams or icon-based deployment topologies and returns a controller with `where`, `moveTo`, `mark`, `markZone` and `reset` for animation. |
 | `js/app.js` | Login, state (`secsim_state_v1`), appearance preference (`secsim_theme`), seven tab renderers (including `renderPaths`), and the attack and path animation timelines. |
 | `data/catalog.json` | **Source of truth** for products, components, hardware, ports, capabilities, sources, generic categories and scenarios. |
@@ -57,6 +57,15 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
   - Each flow is `{id, label, path:[node], hops, latency, inspections, hairpin?, notes[], unreachable?}`. Path nodes carry `{id (diagram id), label, site, zone, kind, rtt, inspect?, turn?}`.
   - Hairpins are annotated by the routing rules, and a safety-net check catches any site that is left and re-entered.
   - Flow ids: `office-saas`, `office-dc`, `office-cloud`, `remote-saas`, `remote-dc`, `remote-cloud`.
+- **customer.logical** (block diagram, Step 4):
+  - Shape: `{title?, columns:[{key,label,tone}], zoneMap:{physicalZone: columnKey}, rows:[label], blocks:[{id,label,col,row,slot?,refs?,gap?:{text,caps[],advice?,adviceSources?}}], links:[[fromId,toId]], caption?}`.
+  - `refs` are diagram ids the block stands for (`srv-NAME`, `tool-N`, `endpoints`, `internet`, `remote-users`, `net-NAME`, `net-pN`). The controller uses them as aliases, so attack and path animations land on the block.
+  - `zoneMap` sends zone fallbacks to a column.
+  - Gap rule: closed in the proposed lane only if a *proposed* control (from `laneControls`) provides one of `gap.caps`. Current tools never close a gap, because gaps are by definition not covered today.
+  - `null` means the user removed the layout on purpose. `undefined` on an example project means adopt the example's layout once.
+- **Cabling fields:** `network[].uplink` (device name or "Internet"), `servers[].switch`, `tools[].host` (server or device name).
+  - `deployModel` returns `{deploy, graph, items:[{id,label,sub,kind,zone,parent,inferred?,dashed?,linkLabel?,chips}], bands}`.
+  - Missing fields get defaults: router → Internet; firewall → router; first internal switch → firewall; other internal switches → first internal switch; servers → first switch in their zone; endpoints → a switch named "access", else the first internal switch. Defaults are flagged `inferred` and drawn dotted.
 - **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet`, `endpoints` and `remote-users` (drawn when `remoteUsers` is true). The animation targets `provider.nodeId`, falling back to the zone.
 
 ## Exact state
@@ -65,7 +74,7 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Project navigation:** Login opens the project picker. The example cards and the dashed **New project** card open Customer requirements. **Projects** returns to the picker. The modelling notice closes the signed-in page.
 - **Persistence:** Per-project state is stored in browser localStorage under `secsim_projects_v1`. If that key is absent, the picker loads the previous single workspace from `secsim_state_v1`. Edits autosave, and **Save project** writes the same state and reports success or failure.
 - **Diagrams:** The default comparison is side by side. At viewport widths of 1100px or less the lanes stack. Each project can also select stacked layout explicitly.
-- **Complete:** Phase 1 research, browser prototype, Step 2 appearance and deployment topology, and Step 3 traffic paths. Step 3 covers hairpins; hops, latency and TLS inspection points; the bypass matrix; certificate pinning; and path animation. Tests assert the hairpin outcomes for all three examples. Light is the default. The same deployment renderer serves Diagrams and Attack. A component's animation target resolves to the device it runs on.
+- **Complete:** Step 4 adds a slide-style block diagram (`renderLogical`), a cabled deployment topology (`renderGraph`), example 4 (`channels`, from the owner's slide) and Customer-tab editors for layout and cabling. Earlier: Phase 1 research, browser prototype, Step 2 appearance and deployment topology, and Step 3 traffic paths. Step 3 covers hairpins; hops, latency and TLS inspection points; the bypass matrix; certificate pinning; and path animation. Tests assert the hairpin outcomes for all three examples. Light is the default. The same deployment renderer serves Diagrams and Attack. A component's animation target resolves to the device it runs on.
 - **Half-done:** none.
 - **Very next step:** Wait for the owner's next specifications. If asked to continue without them, close the verification gaps listed in `PROJECT_STATUS.md` → Findings, starting with:
   1. the Panorama per-mode table;
@@ -82,6 +91,11 @@ node tools/smoke-browser.mjs <outdir>  # headless browser run + screenshots (nee
 Open `index.html` directly to use the app (login `admin`/`admin`).
 
 ## Gotchas and dead ends
+- Step 4 honesty points:
+  - Prisma AIRS is PARTIAL. Docs name prompt injection, data leakage and insecure output, and describe an instance "within your cloud environment"; reply inspection and on-prem coverage are not confirmed.
+  - The BOLA gap (OWASP API1:2023) must stay open unless a product is verified to enforce object-level authorization; the fix is in code.
+- `examples.json` is now pretty-printed (one value per line) because it was regenerated by script; keep that format.
+- The old column block renderer still exists in `diagrams.js` as the fallback for projects without a channel layout.
 - Deployment links represent logical zone flow. Tooltip details come from the deployment model. Generic current tools are grouped by zone when their host placement is unspecified.
 - `fetch()` of `data/catalog.json` fails on `file://`, hence the generated `bundle.js`. Don't remove it.
 - The Diagrams, Attack and Traffic paths tabs all render lanes with the same element IDs; `switchTab` clears the hidden ones. Keep that.

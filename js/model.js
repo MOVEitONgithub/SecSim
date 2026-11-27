@@ -280,6 +280,7 @@
   }
 
   function blockModel(state, cat, lane) {
+    if (state.customer.logical && (state.customer.logical.blocks || []).length) return logicalModel(state, cat, lane);
     var z = zonesOf(state), servers = state.customer.servers || [], net = state.customer.network || [];
     var prop = lane === "proposed";
     function srv(zone, label) {
@@ -299,52 +300,144 @@
     return { cols: cols, cloud: (z.cloud || cloudItems.length) ? { key: "cloud", label: "Cloud / SaaS", items: cloudItems } : null, flow: true };
   }
 
+  // ---------- Block diagram, channel layout (columns x rows, explicit flows, gap notes) ----------
+  // Used when the customer has a `logical` definition (all examples do). Gaps are customer
+  // assumptions; in the proposed lane a gap counts as addressed only when a selected product
+  // provides one of the gap's capabilities (same rules as the attack model, incl. UNVERIFIED toggle).
+  function logicalModel(state, cat, lane) {
+    var L = state.customer.logical, prop = lane === "proposed", z = zonesOf(state);
+    var controls = laneControls(state, cat, lane), tools = state.customer.tools || [];
+    var attached = {};
+    var blocks = L.blocks.map(function (b) {
+      var o = { id: b.id, label: b.label, col: b.col, row: b.row || 0, slot: b.slot || 0, refs: (b.refs || []).slice(), gap: b.gap && b.gap.text ? b.gap : null, chips: [] };
+      o.retired = prop && o.refs.some(function (r) { var m = /^tool-(\d+)$/.exec(r); return m && tools[+m[1]] && tools[+m[1]].retired; });
+      if (o.gap) {
+        var caps = o.gap.caps || [], seen = {};
+        var fixes = prop ? controls.filter(function (c) {
+          if (c.kind !== "proposed" || caps.indexOf(c.cap) < 0 || seen[c.nodeId]) return false;
+          seen[c.nodeId] = true; return true;
+        }) : [];
+        o.gapState = fixes.length ? "addressed" : "open";
+        o.fixes = fixes.map(function (f) { attached[f.nodeId] = true; return { id: f.nodeId, label: f.label, product: f.product, status: f.status, note: f.note, sources: f.sources, cap: f.cap }; });
+        o.chips = o.fixes;
+      }
+      return o;
+    });
+    var support = [];
+    if (prop) selectedComps(state, cat).forEach(function (x) {
+      if (attached["comp-" + x.c.id]) return;
+      var phys = x.c.placement === "endpoint" ? "endpoint" : x.c.placement === "cloud" ? "cloud" : effZone(z, x.c.zone);
+      support.push({ id: "comp-" + x.c.id, label: x.c.name, product: x.p.name, col: (L.zoneMap || {})[phys] || L.columns[L.columns.length - 1].key,
+        status: x.c.role && x.c.role.status, placement: x.c.placement });
+    });
+    return { logical: true, title: L.title || "", columns: L.columns, rows: L.rows || [], zoneMap: L.zoneMap || {}, blocks: blocks,
+      links: (L.links || []).filter(function (l) { return l && l[0] && l[1]; }), caption: L.caption || "", support: support, lane: lane };
+  }
+
+  // ---------- Deployment diagram: physical devices and how they are cabled ----------
+  // Each item gets a `parent` (the device it plugs into). Explicit `uplink` (devices),
+  // `switch` (servers) and `host` (tools) fields win; otherwise sensible defaults are used and
+  // the link is flagged `inferred` so the UI can say so.
   function deployModel(state, cat, lane) {
     var z = zonesOf(state), servers = state.customer.servers || [], net = state.customer.network || [];
     var prop = lane === "proposed", sel = prop ? selectedComps(state, cat) : [];
-    var placement = state.proposed.placement || {};
+    var placement = state.proposed.placement || {}, tools = state.customer.tools || [];
+    var items = [], byName = {};
     function chip(x) { return { id: "comp-" + x.c.id, label: x.c.name, kind: "prod", status: x.c.hw ? x.c.hw.status : x.c.role.status }; }
-    function hostItems(zone) {
-      var items = net.filter(function (n) { return n.zone === zone; }).map(function (n) { return { id: "net-" + n.name, label: n.name, sub: n.type, kind: "net", chips: [] }; });
-      servers.filter(function (s) { return s.zone === zone; }).forEach(function (s) {
-        items.push({ id: "srv-" + s.name, label: s.name, sub: [s.role, s.cpu + "c / " + s.ramGB + " GB / " + s.diskGB + " GB", s.os].filter(Boolean).join(" · "), kind: "host",
-          chips: sel.filter(function (x) { return x.c.placement === "onprem" && placement[x.c.id] === s.name; }).map(chip) });
-      });
-      sel.filter(function (x) { return x.c.placement === "onprem" && placement[x.c.id] === "__new__" && effZone(z, x.c.zone === "perimeter" ? "internal" : x.c.zone) === zone; }).forEach(function (x) {
-        items.push({ id: "new-" + x.c.id, label: "New host (to provision)", sub: x.c.hw && x.c.hw.min ? "needs " + [x.c.hw.min.cpu + "c", x.c.hw.min.ramGB + " GB", x.c.hw.min.diskGB + " GB"].join(" / ") + " min" : "size unverified", kind: "newhost", chips: [chip(x)] });
-      });
-      return items;
-    }
-    function toolsChip(zone) {
-      return toolItems(state, cat, zone, lane).map(function (t) { return { id: t.id, label: t.label, kind: "tool" }; });
-    }
-    var perim = net.filter(function (n) { return n.zone === "perimeter" && n.type !== "switch"; }).map(function (n, i) { return { id: "net-p" + i, label: n.name, sub: n.type, kind: "net", chips: [] }; });
-    perim = perim.concat(net.filter(function (n) { return n.zone === "perimeter" && n.type === "switch"; }).map(function (n) {
-      return { id: "net-" + n.name, label: n.name, sub: n.type, kind: "net", chips: [] };
-    }));
-    var pt = toolsChip("perimeter");
-    if (pt.length) perim.push({ id: "tools-perimeter", label: "Current perimeter tools", sub: "where they run is not modelled", kind: "toolbox", chips: pt });
-    sel.filter(function (x) { return x.c.placement === "appliance"; }).forEach(function (x) {
-      perim.push({ id: "appl-" + x.c.id, label: "Vendor appliance", sub: x.p.name, kind: "appliance", chips: [chip(x)] });
-    });
-    var unplaced = sel.filter(function (x) { return x.c.placement === "onprem" && !placement[x.c.id]; });
-    if (unplaced.length) perim.push({ id: "unplaced", label: "Not yet placed", sub: "assign a host in Hardware check", kind: "unplaced", chips: unplaced.map(chip) });
+    function add(it) { it.chips = it.chips || []; items.push(it); return it; }
 
-    var cols = [{ key: "internet", label: "Internet", items: [{ id: "internet", label: "Internet", sub: "ISP uplink", kind: "zone", chips: [] }].concat(remoteItem(state, cat)) },
-      { key: "perimeter", label: "Perimeter", items: perim }];
-    if (z.dmz) cols.push({ key: "dmz", label: "DMZ", items: hostItems("dmz") });
-    var it = toolsChip("internal");
-    if (z.internal) {
-      var internal = hostItems("internal");
-      if (it.length) internal.push({ id: "tools-internal", label: "Current internal tools", sub: "", kind: "toolbox", chips: it });
-      cols.push({ key: "internal", label: "Internal", items: internal });
+    add({ id: "internet", label: "Internet", sub: "ISP uplink", kind: "zone", zone: "internet" });
+    var vpnOn = tools.some(function (t) { return t.category === "vpn" && !(prop && t.retired); });
+    remoteItem(state, cat).forEach(function (r) { add({ id: r.id, label: r.label, sub: r.sub, kind: "zone", zone: "internet", parent: "internet", dashed: true, linkLabel: vpnOn ? "VPN over Internet" : "Internet" }); });
+
+    // Network devices (ids match blockModel / trafficAnalysis).
+    var pIdx = 0;
+    var ngfw = prop ? sel.filter(function (x) { return x.c.placement === "appliance"; })[0] : null, replaced = false;
+    net.forEach(function (n) {
+      var id = n.zone === "perimeter" && n.type !== "switch" ? "net-p" + (pIdx++) : "net-" + n.name;
+      var it = add({ id: id, label: n.name, sub: n.type, kind: "net", zone: n.zone, uplinkName: n.uplink, netType: n.type, devName: n.name });
+      byName[n.name] = id;
+      if (ngfw && !replaced && n.type === "firewall" && n.zone === "perimeter") {
+        replaced = true;
+        it.label = ngfw.c.name; it.sub = "replaces " + n.name; it.kind = "appliance"; it.chips = [chip(ngfw)];
+      }
+    });
+    function first(pred) { var n = net.filter(pred)[0]; return n ? byName[n.name] : null; }
+    var router = first(function (n) { return n.zone === "perimeter" && n.type === "router"; });
+    var fw = first(function (n) { return n.zone === "perimeter" && n.type === "firewall"; });
+    var edge = fw || router || "internet";
+    function zoneSwitch(zone) { return first(function (n) { return n.zone === zone && n.type === "switch"; }); }
+    function cloudGw() { return first(function (n) { return n.zone === "cloud"; }); }
+    if (ngfw && !replaced) { add({ id: "appl-" + ngfw.c.id, label: ngfw.c.name, sub: "new perimeter appliance", kind: "appliance", zone: "perimeter", parent: router || "internet", chips: [chip(ngfw)] }); edge = "appl-" + ngfw.c.id; }
+
+    // Default parents for devices without an explicit uplink.
+    items.forEach(function (it) {
+      if (it.kind !== "net" && it.kind !== "appliance") return;
+      if (it.parent) return;
+      var up = it.uplinkName && (it.uplinkName === "Internet" ? "internet" : byName[it.uplinkName]);
+      if (up && up !== it.id) { it.parent = up; return; }
+      it.inferred = true;
+      var t = it.netType, zn = it.zone;
+      if (zn === "cloud") it.parent = "internet";
+      else if (zn === "perimeter" && t === "router") it.parent = "internet";
+      else if (zn === "perimeter" && t === "firewall") it.parent = router || "internet";
+      else if (t === "switch" && zn === "internal") { var core = zoneSwitch("internal"); it.parent = core && core !== it.id ? core : edge; }
+      else it.parent = edge;
+      if (it.parent === it.id) it.parent = "internet";
+    });
+
+    // Servers (with assigned components and hosted tools).
+    function hostedTools(name) {
+      return tools.map(function (t, i) { return { t: t, i: i }; }).filter(function (o) { return o.t.host === name && !(prop && o.t.retired); })
+        .map(function (o) { return { id: "tool-" + o.i, label: o.t.name, kind: "tool" }; });
     }
-    cols.push({ key: "endpoint", label: "Endpoints", items: [{ id: "endpoints", label: "Endpoints", sub: "agents installed per device", kind: "host",
-      chips: toolsChip("endpoint").concat(sel.filter(function (x) { return x.c.placement === "endpoint"; }).map(chip)) }] });
-    var cloudItems = hostItems("cloud");
-    var cchips = toolsChip("cloud").concat(z.internal ? [] : it, sel.filter(function (x) { return x.c.placement === "cloud"; }).map(chip));
-    if (cchips.length) cloudItems.push({ id: "cloud-services", label: "SaaS / vendor cloud services", sub: "tenants, no customer hardware", kind: "toolbox", chips: cchips });
-    return { cols: cols, cloud: (z.cloud || cloudItems.length) ? { key: "cloud", label: "Cloud", items: cloudItems } : null, flow: true, deploy: true };
+    servers.forEach(function (s) {
+      var sw = s.switch && byName[s.switch];
+      var par = sw || (s.zone === "cloud" ? (cloudGw() || "internet") : (zoneSwitch(s.zone) || (s.zone === "dmz" ? zoneSwitch("internal") : null) || edge));
+      byName[s.name] = "srv-" + s.name;
+      add({ id: "srv-" + s.name, label: s.name, sub: [s.role, s.cpu + "c / " + s.ramGB + " GB / " + s.diskGB + " GB", s.os].filter(Boolean).join(" · "), kind: "host", zone: s.zone,
+        parent: par, inferred: !sw, dashed: s.zone === "cloud" && par === "internet",
+        chips: hostedTools(s.name).concat(sel.filter(function (x) { return x.c.placement === "onprem" && placement[x.c.id] === s.name; }).map(chip)) });
+    });
+    // Tools hosted on a network device appear on that device.
+    items.forEach(function (it) { if (it.kind === "net") it.chips = it.chips.concat(hostedTools(it.devName)); });
+
+    sel.filter(function (x) { return x.c.placement === "onprem" && placement[x.c.id] === "__new__"; }).forEach(function (x) {
+      var zn = effZone(z, x.c.zone === "perimeter" ? "internal" : x.c.zone);
+      add({ id: "new-" + x.c.id, label: "New host (to provision)", sub: x.c.hw && x.c.hw.min ? "needs " + [x.c.hw.min.cpu + "c", x.c.hw.min.ramGB + " GB", x.c.hw.min.diskGB + " GB"].join(" / ") + " min" : "size unverified",
+        kind: "newhost", zone: zn, parent: zn === "cloud" ? (cloudGw() || "internet") : (zoneSwitch(zn) || edge), inferred: true, dashed: true, linkLabel: "planned", chips: [chip(x)] });
+    });
+
+    // Current tools without a host: grouped per zone, hung off the device that most likely carries them.
+    function looseTools(zone) {
+      return tools.map(function (t, i) { return { t: t, i: i }; }).filter(function (o) {
+        var g = cat.genericControls[o.t.category];
+        return g && g.zone === zone && !o.t.host && !(prop && o.t.retired);
+      }).map(function (o) { return { id: "tool-" + o.i, label: o.t.name, kind: "tool" }; });
+    }
+    var pt = looseTools("perimeter");
+    if (pt.length) add({ id: "tools-perimeter", label: "Current perimeter tools", sub: "exact device not recorded", kind: "toolbox", zone: "perimeter", parent: edge, dashed: true, linkLabel: "runs on / beside", chips: pt });
+    var it2 = looseTools("internal");
+    if (it2.length) add({ id: "tools-internal", label: "Current internal tools", sub: "exact host not recorded", kind: "toolbox", zone: z.internal ? "internal" : "cloud",
+      parent: z.internal ? (zoneSwitch("internal") || edge) : "internet", dashed: true, chips: it2 });
+
+    // Endpoints plug into the access switch (or the first internal switch); remote-only companies reach the Internet from home.
+    var access = first(function (n) { return n.zone === "internal" && n.type === "switch" && /access/i.test(n.name); }) || zoneSwitch("internal");
+    add({ id: "endpoints", label: z.internal ? "Staff endpoints" : "Staff laptops (at home)", sub: "agents installed per device", kind: "host", zone: "endpoint",
+      parent: z.internal ? (access || edge) : "internet", inferred: !(access && /access/i.test(access)), dashed: !z.internal, linkLabel: z.internal ? "" : "home broadband",
+      chips: looseTools("endpoint").concat(sel.filter(function (x) { return x.c.placement === "endpoint"; }).map(chip)) });
+
+    var cchips = looseTools("cloud").concat(sel.filter(function (x) { return x.c.placement === "cloud"; }).map(chip));
+    if (cchips.length) add({ id: "cloud-services", label: "SaaS / vendor cloud services", sub: "tenants, no customer hardware", kind: "toolbox", zone: "cloud", parent: "internet", dashed: true, linkLabel: "TLS over Internet", chips: cchips });
+
+    var unplaced = sel.filter(function (x) { return x.c.placement === "onprem" && !placement[x.c.id]; });
+    if (unplaced.length) add({ id: "unplaced", label: "Not yet placed", sub: "assign a host in Hardware check", kind: "unplaced", zone: "perimeter", chips: unplaced.map(chip) });
+
+    var names = { internet: "Internet", cloud: "Cloud", perimeter: "Perimeter", dmz: "DMZ", internal: "Internal network", endpoint: "Endpoints" };
+    var bands = ["internet", "cloud", "perimeter", "dmz", "internal", "endpoint"].filter(function (k) { return items.some(function (i) { return i.zone === k; }); })
+      .map(function (k) { return { key: k, label: names[k] }; });
+    // Back-compat: also expose zone columns for older callers.
+    return { deploy: true, graph: true, items: items, bands: bands };
   }
 
   // ---------- Traffic paths: hairpins, hops, latency, TLS inspection points, bypasses, pinning ----------
@@ -531,6 +624,6 @@
 
   var api = { index: index, defaultComponents: defaultComponents, selectedComps: selectedComps, laneControls: laneControls,
     evaluate: evaluate, compare: compare, hardwareCheck: hardwareCheck, blockModel: blockModel, deployModel: deployModel,
-    netParams: netParams, trafficAnalysis: trafficAnalysis };
+    netParams: netParams, trafficAnalysis: trafficAnalysis, logicalModel: logicalModel };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.SecSimModel = api;
 })(this);

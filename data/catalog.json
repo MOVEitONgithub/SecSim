@@ -56,7 +56,10 @@
     "cs-pinning": {"title": "CrowdStrike blog: Tech Analysis: Addressing Claims About Falcon Sensor Vulnerability (2024-08-07)", "url": "https://www.crowdstrike.com/en-us/blog/tech-analysis-addressing-claims-about-falcon-sensor-vulnerability/", "accessed": "2026-11-27"},
     "fp-smartedge-bypass": {"title": "Forcepoint: Configuring bypass and exclusion controls for SmartEdge Agent", "url": "https://help.forcepoint.com/fpone/deploy/rhtml/guid-5906e67e-7d00-4bd2-be3d-e241a4546bca.html", "accessed": "2026-11-27"},
     "fp-ssl-bypass": {"title": "Forcepoint: Bypassing SSL decryption for specific sites", "url": "https://help.forcepoint.com/fpone/cloud-web/onlinehelp/guid-9f9e0a5b-1b99-4cca-8aa3-e77a7cca7515.html", "accessed": "2026-11-27"},
-    "fp-pinned-apps": {"title": "Forcepoint Mobile Endpoint Agent (iOS): Certificate-pinned apps and SSL/TLS bypass domains", "url": "https://help.forcepoint.com/fpdsc/mobile-endpoint-agent/ios/online-help/guid-c62f1d81-cbaf-4e0f-ad06-652466fd8677.html", "accessed": "2026-11-27"}
+    "fp-pinned-apps": {"title": "Forcepoint Mobile Endpoint Agent (iOS): Certificate-pinned apps and SSL/TLS bypass domains", "url": "https://help.forcepoint.com/fpdsc/mobile-endpoint-agent/ios/online-help/guid-c62f1d81-cbaf-4e0f-ad06-652466fd8677.html", "accessed": "2026-11-27"},
+    "pan-airs": {"title": "Prisma AIRS documentation (landing page, updated 2026-11-04)", "url": "https://docs.paloaltonetworks.com/ai-runtime-security", "accessed": "2026-11-27"},
+    "pan-airs-overview": {"title": "Prisma AIRS: AI Runtime Security overview (updated 2026-09-21)", "url": "https://docs.paloaltonetworks.com/prisma-airs/getting-started/ai-runtime-security-overview", "accessed": "2026-11-27"},
+    "owasp-bola": {"title": "OWASP API Security Top 10 2023: API1 Broken Object Level Authorization", "url": "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization", "accessed": "2026-11-27"}
   },
 
   "vendors": [
@@ -316,6 +319,7 @@
       "components": [ { "id": "cs-siem-svc", "name": "Next-Gen SIEM (cloud)", "placement": "cloud", "zone": "cloud", "role": { "text": "Cloud SIEM. A LogScale Collector exists as an onboarding option; whether it must be installed on-prem was not verified.", "status": "PARTIAL", "sources": ["cs-logscale"] } } ],
       "capabilities": [ { "cap": "log-correlation", "component": "cs-siem-svc", "outcome": "detected", "status": "PARTIAL", "sources": ["cs-siem"], "note": "Detection depends on which logs are onboarded and on the rules; modelled generically." } ]
     },
+    {"id": "pan-airs", "vendor": "paloalto", "name": "Palo Alto Networks Prisma AIRS (AI Runtime Security)", "depth": "block", "description": {"text": "Detects and blocks AI threats in real time at the network or code layer: prompt injections, sensitive data leakage, insecure output (for example malware and URLs) and model DoS, in traffic between AI applications, models and datasets.", "status": "VERIFIED", "sources": ["pan-airs", "pan-airs-overview"]}, "deploymentModes": {"value": ["cloud"], "status": "PARTIAL", "sources": ["pan-airs-overview"], "note": "Docs describe an instance deployed 'within your cloud environment' that uses cloud-hosted inline analysis. Protection of an on-premises AI app was not confirmed; deployment modes and sizing were not read."}, "components": [{"id": "airs-instance", "name": "AI Runtime Security instance", "placement": "cloud", "zone": "cloud", "role": {"text": "Inspects AI application traffic for prompt injection, data leakage and insecure output.", "status": "PARTIAL", "sources": ["pan-airs-overview"], "note": "Prompt-side threats are named explicitly; response-side coverage is implied by 'insecure output'. Instance sizing not researched."}}], "capabilities": [{"cap": "ai-prompt-inspection", "component": "airs-instance", "outcome": "blocked", "status": "PARTIAL", "sources": ["pan-airs", "pan-airs-overview"], "note": "Prompt injection and sensitive data leakage are named; inspection of model replies is implied ('insecure output'). Needs the AI traffic to pass through the instance."}]},
     {
       "id": "cs-shield", "vendor": "crowdstrike", "name": "CrowdStrike Falcon Shield (SaaS Security)", "depth": "block",
       "description": { "text": "Listed by CrowdStrike as its SaaS Security product. Capabilities not researched yet.", "status": "PARTIAL", "sources": ["cs-platform"], "note": "Only the name and category are confirmed." },
@@ -338,7 +342,9 @@
     "vpn": { "label": "Remote-access VPN", "zone": "perimeter", "caps": [], "risk": "Gives network-level access once authenticated, which widens lateral movement." },
     "ztna": { "label": "ZTNA (other vendor)", "zone": "cloud", "caps": [ { "cap": "ztna-private-app", "outcome": "blocked", "note": "Assumed per-app access." } ] },
     "mfa": { "label": "MFA / SSO", "zone": "cloud", "caps": [ { "cap": "credential-abuse", "outcome": "partial", "note": "Stops password-only reuse; not MFA-fatigue or token theft." } ] },
-    "identity": { "label": "Identity threat detection (other vendor)", "zone": "internal", "caps": [ { "cap": "lateral-movement-detect", "outcome": "detected", "note": "Assumed." } ] }
+    "identity": { "label": "Identity threat detection (other vendor)", "zone": "internal", "caps": [ { "cap": "lateral-movement-detect", "outcome": "detected", "note": "Assumed." } ] },
+    "waf": {"label": "Web application firewall (WAF)", "zone": "perimeter", "caps": [], "risk": "Filters web attacks on published apps; it does not inspect AI prompts or enforce object-level authorization (not modelled in the current scenarios)."},
+    "api-gateway": {"label": "API gateway", "zone": "perimeter", "caps": [], "risk": "Authenticates API clients; object-level authorization (OWASP API1 BOLA) must still be enforced in the API code."}
   },
 
   "scenarios": [

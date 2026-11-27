@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (project landing and workspace navigation)_
+_Last updated: 2026-11-27 (Step 4: slide-style block diagrams and cabled deployment topology)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -10,6 +10,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Phase 2 (Prototype): **done.** It works in the browser, the model tests pass, and the browser smoke test reports no JS errors.
 - Step 2 (Appearance and deployment topology): **done.**
 - Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
+- Step 4 (Block diagram laid out like the owner's three-channel slide, deployment diagram showing real cabling, slide added as example 4): **done.**
 - Further simulator specifications are pending.
 
 ## Done
@@ -17,10 +18,22 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Browser autosave stores each project separately. **Save project** reports persistence status and the previous workspace is migrated when available.
 - Current and proposed diagrams start side by side and stack at narrow widths. The modelling notice appears at the bottom of the signed-in page.
 - Project docs, README, LICENSE (MIT, your name is a placeholder).
-- Catalog: 12 products, 30 components, 43 sources. Product facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED. The new `network` section adds sourced facts on hairpins, decryption, pinning and bypasses (see Findings).
+- Catalog: 13 products, 31 components, 46 sources. Product facts: 72 VERIFIED, 27 PARTIAL, 8 UNVERIFIED. Step 4 added Palo Alto Prisma AIRS (AI Runtime Security) and the OWASP API1 BOLA source. The new `network` section adds sourced facts on hairpins, decryption, pinning and bypasses (see Findings).
 - Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
 - Tooling: data validator/bundler, model tests (fairness assertions), headless-browser smoke test.
 - Light and dark palettes across the login page and all tabs. Light is the default, and the choice is stored in the browser.
+- **Block diagram, channel layout (Step 4):**
+  - Drawn like the owner's slide: zone columns (for example External, DMZ, Internal network, Data and identity) and one row per channel (chatbot, API, email).
+  - Arrows run between the actually connected blocks, including cross-row flows such as "API services → Customer data". Assumed gaps appear in red under the block, and a caption sits underneath.
+  - In the proposed lane, each gap shows "✓ Closed" with the product chip and its status, or "✗ Still open". A gap counts as closed only if a selected product provides one of its listed capabilities, following the same rules as the attack model.
+  - Fully editable in the Customer tab (columns, rows, blocks, gaps, flows, caption). All four examples have a layout. Blank projects can create one, or keep the automatic zone view.
+- **Deployment diagram, cabled topology (Step 4):**
+  - Real device-to-device links, from the Internet to the router, firewall, DMZ, core, data and access switches, then to servers and endpoints.
+  - New customer fields: `network[].uplink`, `servers[].switch` and `tools[].host`. A link left unrecorded is inferred and drawn dotted. Internet, logical and planned links are dashed.
+  - What runs on each host is listed under it (current tools and proposed components). A proposed NGFW appliance is drawn in place of the firewall it replaces.
+- **Example 4, "Three channels (slide)", Meridian Digital Services (fictional):** the slide reproduced block for block, with explicit cabling. Proposal: Prisma AIRS, Forcepoint DLP, CrowdStrike Falcon and Identity Protection.
+  - 5 of 6 gaps close; the chatbot closes only as PARTIAL.
+  - The API gateway "checks identity, not ownership" gap honestly stays open: it is OWASP API1:2023 BOLA, fixed in the API code.
 - **Traffic paths tab (Step 3):**
   - Six typical flows per lane: office or remote user → SaaS, datacentre app, cloud app.
   - Per flow: hairpin detection, hops, ≈ latency and TLS inspection points, with a change summary (current vs proposed).
@@ -32,7 +45,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 
 ## Next (recommended)
 1. Close the highest-value verification gaps (listed under Findings).
-2. Your review of the three example companies and the five scenarios' step definitions.
+2. Your review of the four example companies (especially example 4 against your slide) and the five scenarios' step definitions.
 3. Then your further specifications for the full simulation.
 
 ## Decisions (dated)
@@ -66,7 +79,9 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 3. Do you have a Forcepoint, Palo Alto or CrowdStrike support login? Several gaps (Falcon sensor sizing, the DLP Certified Product Matrix) are behind vendor logins.
 4. For traffic paths: do you want **branch offices** modelled (Prisma Remote Networks, SD-WAN)? Currently there is one HQ site plus remote users.
 5. Should latency defaults be set per region (for example, Pakistan/Gulf to the nearest PoP) instead of generic values? Real PoP locations would need per-vendor research.
-6. Should an inbound email-security product be added? None of the catalog products is modelled as an inbound mail gateway, so phishing step 1 has no proposed control.
+6. Example 4: should the chatbot and API channels get their own attack scenarios (prompt injection, BOLA object-ID tampering)? They are not in the five current scenarios.
+7. Should the deployment diagram also show interface names or VLANs on links (for example outside, DMZ, inside)? The customer form does not capture them yet.
+8. Should an inbound email-security product be added? None of the catalog products is modelled as an inbound mail gateway, so phishing step 1 has no proposed control.
 
 ## Findings
 **Verified (highlights):** Forcepoint DLP 10.4 management, supplemental, protector-disk/CPU and analytics sizing, OS support and ports; Cortex XDR Broker VM sizing, hypervisors and ports; Cortex XDR agent prerequisites; VM-Series sizing; Prisma Access components and ZTNA Connector sizing; Forcepoint SSE ZTNA connector sizing; Falcon Prevent, Insight XDR and Device Control descriptions.
@@ -123,6 +138,14 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Step 4:
+  - New slide-style block-diagram renderer (`renderLogical`) and channel-layout model (`logicalModel`) with gap resolution.
+  - The deployment diagram was rewritten as a cabled topology (`renderGraph`), with uplink, switch and host fields.
+  - Example 4 added from the owner's slide.
+  - Prisma AIRS added (PARTIAL), with the OWASP BOLA source; generic tool categories "WAF" and "API gateway" added.
+  - Customer-tab editors added for the layout and the cabling.
+  - Validator checks for layout and cabling references; tests for gap closure and cabling.
+  - Saved example projects adopt their layout once.
 - **2026-11-27:** Replaced the read-only project introduction with editable project name, company name and written requirements. Both names appear on the project cards.
 - **2026-11-27:** Added trash buttons to project cards and a light/dark confirmation dialog. Confirmed deletions persist for both custom and example projects.
 - **2026-11-27:** Added the project landing page, per-project saving, responsive diagram comparison, and footer placement for the modelling notice.

@@ -72,6 +72,31 @@ for (const ex of examples.examples) {
     if (host !== "__new__" && !names.has(host)) errors.push(`example ${ex.id}: unknown host ${host}`);
   }
   for (const t of ex.tools) if (!catalog.genericControls[t.category]) errors.push(`example ${ex.id}: unknown tool category ${t.category}`);
+  // Physical cabling references.
+  const devs = new Set(ex.network.map((n) => n.name));
+  for (const n of ex.network) if (n.uplink && n.uplink !== "Internet" && !devs.has(n.uplink)) errors.push(`example ${ex.id}: ${n.name} uplink "${n.uplink}" is not a device`);
+  for (const s of ex.servers) if (s.switch && !devs.has(s.switch)) errors.push(`example ${ex.id}: server ${s.name} plugs into unknown device "${s.switch}"`);
+  for (const t of ex.tools) if (t.host && !names.has(t.host) && !devs.has(t.host)) errors.push(`example ${ex.id}: tool ${t.name} runs on unknown host "${t.host}"`);
+  // Channel layout (block diagram).
+  const L = ex.logical;
+  if (L) {
+    const cols = new Set(L.columns.map((c) => c.key)), ids = new Set();
+    for (const b of L.blocks) {
+      if (ids.has(b.id)) errors.push(`example ${ex.id}: duplicate block id ${b.id}`);
+      ids.add(b.id);
+      if (!cols.has(b.col)) errors.push(`example ${ex.id}: block ${b.id} in unknown column ${b.col}`);
+      if ((b.row || 0) >= L.rows.length) errors.push(`example ${ex.id}: block ${b.id} row ${b.row} has no row label`);
+      for (const s of (b.gap && b.gap.adviceSources) || []) if (!srcIds.has(s)) errors.push(`example ${ex.id}: block ${b.id} cites unknown source ${s}`);
+      for (const r of b.refs || []) {
+        const m = /^srv-(.+)$/.exec(r), t = /^tool-(\d+)$/.exec(r), nn = /^net-(?!p\d+$)(.+)$/.exec(r);
+        if (m && !names.has(m[1])) errors.push(`example ${ex.id}: block ${b.id} refers to unknown server ${m[1]}`);
+        if (t && !ex.tools[+t[1]]) errors.push(`example ${ex.id}: block ${b.id} refers to unknown tool index ${t[1]}`);
+        if (nn && !devs.has(nn[1])) errors.push(`example ${ex.id}: block ${b.id} refers to unknown device ${nn[1]}`);
+      }
+    }
+    for (const [a, b] of L.links) if (!ids.has(a) || !ids.has(b)) errors.push(`example ${ex.id}: flow ${a} -> ${b} uses an unknown block`);
+    for (const [z, c] of Object.entries(L.zoneMap || {})) if (!cols.has(c)) errors.push(`example ${ex.id}: zoneMap ${z} -> unknown column ${c}`);
+  }
 }
 
 // Tally for the docs.

@@ -48,7 +48,8 @@ await shot("00-login");
 await evalJs(`localStorage.clear(); sessionStorage.clear(); document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`);
 await sleep(400);
 const examples = await evalJs(`Array.from(document.querySelectorAll('[data-project]')).map(b => b.dataset.project).filter(id => id !== 'new')`);
-if (examples.length !== 3) errors.push("Expected three project cards after login");
+const exampleCount = await evalJs(`window.SECSIM_DATA.examples.examples.length`);
+if (examples.length !== exampleCount) errors.push(`Expected ${exampleCount} example project cards after login, found ${examples.length}`);
 await shot("01-projects");
 const saved = await evalJs(`(() => {
   document.querySelector('[data-project="new"]').click();
