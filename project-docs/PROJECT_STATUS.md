@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (Step 3: traffic paths)_
+_Last updated: 2026-11-27 (project landing and workspace navigation)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -13,6 +13,9 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Further simulator specifications are pending.
 
 ## Done
+- A signed-in project picker with example cards and a dashed **New project** card. Projects open on **Customer requirements**. The header includes **Projects**, **Appearance** and an arrow-labelled logout control.
+- Browser autosave stores each project separately. **Save project** reports persistence status and the previous workspace is migrated when available.
+- Current and proposed diagrams start side by side and stack at narrow widths. The modelling notice appears at the bottom of the signed-in page.
 - Project docs, README, LICENSE (MIT, your name is a placeholder).
 - Catalog: 12 products, 30 components, 43 sources. Product facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED. The new `network` section adds sourced facts on hairpins, decryption, pinning and bypasses (see Findings).
 - Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
@@ -108,7 +111,7 @@ The full live list is on the app's **Sources & catalog** tab.
 - Diagrams are auto-laid out. Long device names are shortened on the canvas and available in device details. Deployment links represent logical zone flow. The customer form does not capture port-level cabling or per-device placement for generic current tools.
 - Vendor docs change; facts carry access dates and need periodic re-checks.
 - `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches part-way through; some pages were read earlier in the session.
-- State is stored in the browser's localStorage; there is no import/export yet.
+- Projects are stored in the browser's localStorage; there is no import/export yet.
 - The traffic-path model is simplified:
   - one HQ site, no branches;
   - the Internet counts as one hop;
@@ -120,6 +123,8 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Added trash buttons to project cards and a light/dark confirmation dialog. Confirmed deletions persist for both custom and example projects.
+- **2026-11-27:** Added the project landing page, per-project saving, responsive diagram comparison, and footer placement for the modelling notice.
 - **2026-11-27:** Step 3 added the Traffic paths tab:
   - hairpin detection;
   - hops, latency and TLS inspection points per flow;

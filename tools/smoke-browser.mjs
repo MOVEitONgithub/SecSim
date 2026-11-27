@@ -45,16 +45,38 @@ await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, dev
 await send("Page.navigate", { url: pathToFileURL(join(root, "index.html")).href });
 await sleep(800);
 await shot("00-login");
-await evalJs(`localStorage.clear(); sessionStorage.clear(); document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); window.confirm=()=>true; true`);
+await evalJs(`localStorage.clear(); sessionStorage.clear(); document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`);
 await sleep(400);
-const examples = await evalJs(`Array.from(document.querySelectorAll('#exampleSel option')).map(o=>o.value).filter(v=>v && v!=='__blank')`);
+const examples = await evalJs(`Array.from(document.querySelectorAll('[data-project]')).map(b => b.dataset.project).filter(id => id !== 'new')`);
+if (examples.length !== 3) errors.push("Expected three project cards after login");
+await shot("01-projects");
+const saved = await evalJs(`(() => {
+  document.querySelector('[data-project="new"]').click();
+  const field = document.querySelector('[data-path="company"]');
+  if (!field || field.closest('.hidden')) return false;
+  field.value = 'Smoke test project';
+  field.dispatchEvent(new Event('change', { bubbles: true }));
+  document.getElementById('saveProject').click();
+  document.getElementById('projectsButton').click();
+  return document.querySelector('[data-project="custom-1"]').textContent.includes(field.value) &&
+    JSON.parse(localStorage.getItem('secsim_projects_v1'))['custom-1'].customer.company === field.value;
+})()`);
+if (!saved) errors.push("New project did not open on Customer requirements and save independently");
+
 const report = [];
 for (const ex of examples) {
-  await evalJs(`(s=>{s.value='${ex}';s.dispatchEvent(new Event('change'))})(document.getElementById('exampleSel'))`);
+  await evalJs(`document.getElementById('projectsButton').click(); document.querySelector('[data-project="${ex}"]').click()`);
   await sleep(200);
   for (const tab of ["customer", "products", "diagrams", "hardware", "sources"]) {
     await evalJs(`document.querySelector('[data-tab="${tab}"]').click()`);
     await sleep(250);
+    if (ex === examples[0] && tab === "diagrams") {
+      const columns = () => evalJs(`getComputedStyle(document.querySelector('#tab-diagrams .lanes')).gridTemplateColumns.split(' ').length`);
+      if (await columns() !== 2) errors.push("Diagrams should display side by side on a wide screen");
+      await send("Emulation.setDeviceMetricsOverride", { width: 900, height: 900, deviceScaleFactor: 1, mobile: false });
+      if (await columns() !== 1) errors.push("Diagrams should stack on a narrow screen");
+      await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    }
     if (ex === examples[0] || tab === "diagrams" || tab === "hardware") await shot(`${ex}-${tab}`);
   }
   await evalJs(`document.querySelector('[data-tab="paths"]').click()`);

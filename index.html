@@ -25,7 +25,6 @@
 
     <button class="primary" type="submit">Sign in</button>
     <div class="error" id="err" role="alert"></div>
-    <div class="note">Demo login only. It is not real security: the credentials are visible in the page source, so never use it to protect real client data.</div>
   </form>
 </section>
 
@@ -39,37 +38,62 @@
     </div>
     <div class="hdr-right">
       <label class="theme-control">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option></select></label>
-      <label class="muted" for="exampleSel">Example company</label>
-      <select id="exampleSel"></select>
-      <button class="ghost" id="logout" type="button">Log out</button>
+      <button class="ghost" id="projectsButton" type="button" hidden>Projects</button>
+      <button class="ghost logout" id="logout" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m12-9h5a1 1 0 011 1v16a1 1 0 01-1 1h-5"/></svg>
+        Log out
+      </button>
     </div>
   </header>
 
   <main>
-    <h2 class="welcome">Welcome, <span id="who">Your Name Here</span></h2>
-    <p class="lead">Security architecture workspace: <span id="companyLine" class="muted"></span></p>
-    <div class="disclaimer" id="disclaimer"><b>Modelled, not measured.</b> Attack outcomes are a teaching model based on public vendor documentation. Real results depend on licences, configuration and tuning. Every fact shows its verification status: <span class="badge VERIFIED">VERIFIED</span> <span class="badge PARTIAL">PARTIAL</span> <span class="badge UNVERIFIED">UNVERIFIED</span>. The customer's current tools are generic categories with <span class="badge ASSUMED">ASSUMED</span> capabilities.</div>
+    <section id="projects" aria-labelledby="welcome">
+      <h1 class="welcome" id="welcome" tabindex="-1">Welcome, <span id="who">Your Name Here</span></h1>
+      <h2 class="projects-heading">Projects</h2>
+      <div class="project-grid" id="projectCards"></div>
+    </section>
+    <section class="hidden" id="workspace" aria-labelledby="companyLine">
+      <div class="workspace-heading">
+        <h1 id="companyLine" tabindex="-1"></h1>
+        <div class="row">
+          <span id="saveStatus" class="muted" role="status"></span>
+          <button class="primary" id="saveProject" type="button">Save project</button>
+        </div>
+      </div>
 
-    <nav class="tabs" id="tabs">
-      <button data-tab="customer" class="active">1. Customer</button>
-      <button data-tab="products">2. Products</button>
-      <button data-tab="diagrams">3. Diagrams</button>
-      <button data-tab="hardware">4. Hardware check</button>
-      <button data-tab="attack">5. Attack simulation</button>
-      <button data-tab="paths">6. Traffic paths</button>
-      <button data-tab="sources">Sources &amp; catalog</button>
-    </nav>
+      <nav class="tabs" id="tabs">
+        <button data-tab="customer" class="active">1. Customer requirements</button>
+        <button data-tab="products">2. Products</button>
+        <button data-tab="diagrams">3. Diagrams</button>
+        <button data-tab="hardware">4. Hardware check</button>
+        <button data-tab="attack">5. Attack simulation</button>
+        <button data-tab="paths">6. Traffic paths</button>
+        <button data-tab="sources">Sources &amp; catalog</button>
+      </nav>
 
-    <section id="tab-customer" class="tab"></section>
-    <section id="tab-products" class="tab hidden"></section>
-    <section id="tab-diagrams" class="tab hidden"></section>
-    <section id="tab-hardware" class="tab hidden"></section>
-    <section id="tab-attack" class="tab hidden"></section>
-    <section id="tab-paths" class="tab hidden"></section>
-    <section id="tab-sources" class="tab hidden"></section>
+      <section id="tab-customer" class="tab"></section>
+      <section id="tab-products" class="tab hidden"></section>
+      <section id="tab-diagrams" class="tab hidden"></section>
+      <section id="tab-hardware" class="tab hidden"></section>
+      <section id="tab-attack" class="tab hidden"></section>
+      <section id="tab-paths" class="tab hidden"></section>
+      <section id="tab-sources" class="tab hidden"></section>
+    </section>
   </main>
-  <footer id="footer">Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike. Product names are trademarks of their respective owners; no vendor artwork is used. Results are modelled from public documentation.</footer>
+  <footer id="footer">Not affiliated with, endorsed or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike. Product names are trademarks of their respective owners; no vendor artwork is used. Results are modelled from public documentation.
+    <div class="disclaimer" id="disclaimer"><b>Modelled, not measured.</b> Attack outcomes are a teaching model based on public vendor documentation. Real results depend on licences, configuration and tuning. Every fact shows its verification status: <span class="badge VERIFIED">VERIFIED</span> <span class="badge PARTIAL">PARTIAL</span> <span class="badge UNVERIFIED">UNVERIFIED</span>. The customer's current tools are generic categories with <span class="badge ASSUMED">ASSUMED</span> capabilities.</div>
+  </footer>
 </section>
+
+<dialog class="app-dialog" id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectMessage">
+  <h2 id="deleteProjectTitle">Delete project?</h2>
+  <p id="deleteProjectMessage">Delete <strong id="deleteProjectName"></strong> and its saved changes from this browser?</p>
+  <p class="dialog-error" id="deleteProjectError" role="alert" hidden></p>
+  <form class="dialog-actions" method="dialog">
+    <button class="ghost" type="submit" autofocus>Cancel</button>
+    <button class="danger-button" id="confirmDeleteProject" type="button">Delete project</button>
+  </form>
+</dialog>
 
 <script src="config.js"></script>
 <script src="data/bundle.js"></script>

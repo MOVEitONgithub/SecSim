@@ -8,7 +8,8 @@
   var LU = cfg.LOGIN_USER || "admin";
   var LP = cfg.LOGIN_PASSWORD || "admin";
   var SESSION_KEY = "secsim_session";
-  var STATE_KEY = "secsim_state_v1";
+  var LEGACY_STATE_KEY = "secsim_state_v1";
+  var PROJECTS_KEY = "secsim_projects_v1";
 
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
@@ -33,7 +34,7 @@
   function show(loggedIn) {
     loginEl.classList.toggle("hidden", loggedIn);
     appEl.classList.toggle("hidden", !loggedIn);
-    if (loggedIn) initApp();
+    if (loggedIn) { initApp(); showProjects(); }
   }
   function remember(v) { try { v ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
   function remembered() { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; } }
@@ -44,14 +45,14 @@
     else document.getElementById("err").textContent = "Incorrect username or password.";
   });
   document.getElementById("logout").addEventListener("click", function () {
-    remember(false); document.getElementById("pass").value = ""; stopAnim(); show(false);
+    remember(false); document.getElementById("pass").value = ""; stopAnim(); stopPathAnim(); show(false);
   });
 
   // ---------------- Data and state ----------------
   var DATA = window.SECSIM_DATA, M = window.SecSimModel, DG = window.SecSimDiagrams;
   var CAT = DATA && DATA.catalog, EX = DATA && DATA.examples.examples;
   var IDX = CAT ? M.index(CAT) : null;
-  var state = null, started = false, currentTab = "customer";
+  var state = null, projects, started = false;
 
   function stateFromExample(ex) {
     return {
@@ -69,10 +70,27 @@
     return { exampleId: null, customer: { company: "New customer", zones: { dmz: true, internal: true, cloud: false }, servers: [], network: [], tools: [] },
       proposed: { products: [], components: {}, placement: {} }, includeUnverified: false };
   }
-  function save() { try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {} }
-  function load() {
-    try { var s = JSON.parse(localStorage.getItem(STATE_KEY)); if (s && s.customer && s.proposed) return s; } catch (e) {}
-    return stateFromExample(EX[0]);
+  function persistProjects(next) {
+    localStorage.setItem(PROJECTS_KEY, JSON.stringify(next));
+  }
+  function save() {
+    try {
+      persistProjects(projects);
+      $("saveStatus").textContent = "Saved";
+    } catch (_) {
+      $("saveStatus").textContent = "Could not save to this browser";
+    }
+  }
+  function loadProjects() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(PROJECTS_KEY));
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) return stored;
+      var legacy = JSON.parse(localStorage.getItem(LEGACY_STATE_KEY));
+      if (legacy && legacy.customer && legacy.proposed) {
+        return { [legacy.exampleId || "custom-1"]: legacy };
+      }
+    } catch (_) {}
+    return {};
   }
 
   // ---------------- Helpers ----------------
@@ -101,27 +119,95 @@
   function initApp() {
     if (started) return;
     started = true;
-    if (!CAT) { $("tab-customer").innerHTML = '<div class="panel">Data bundle not found. Run <code>node tools/build-data.mjs</code> and reload.</div>'; return; }
-    state = load();
-    var sel = $("exampleSel");
-    sel.innerHTML = '<option value="">Choose...</option>' + EX.map(function (e) { return '<option value="' + e.id + '">' + esc(e.label + ": " + e.company) + "</option>"; }).join("") + '<option value="__blank">Blank customer</option>';
-    sel.value = state.exampleId || "";
-    sel.addEventListener("change", function () {
-      if (!sel.value) return;
-      if (!confirm("Replace the current customer and proposal with this example? Unsaved edits will be lost.")) { sel.value = state.exampleId || ""; return; }
-      var ex = EX.filter(function (e) { return e.id === sel.value; })[0];
-      state = ex ? stateFromExample(ex) : blankState();
-      save(); renderAll();
+    if (!CAT) return;
+    projects = loadProjects();
+    $("projectsButton").addEventListener("click", showProjects);
+    $("saveProject").addEventListener("click", save);
+    var dialog = $("deleteProjectDialog");
+    $("confirmDeleteProject").addEventListener("click", function () {
+      var id = dialog.dataset.project;
+      var next = Object.assign({}, projects);
+      // Keep deleted examples hidden when the picker reads the bundled examples.
+      if (EX.some(function (ex) { return ex.id === id; })) next[id] = null;
+      else delete next[id];
+      try {
+        persistProjects(next);
+      } catch (_) {
+        var error = $("deleteProjectError");
+        error.hidden = false;
+        error.textContent = "Could not delete the project from this browser. Please try again.";
+        return;
+      }
+      projects = next;
+      dialog.close();
+      showProjects();
+    });
+    $("projectCards").addEventListener("click", function (e) {
+      var remove = e.target.closest("button[data-delete-project]");
+      if (remove) {
+        dialog.dataset.project = remove.dataset.deleteProject;
+        $("deleteProjectName").textContent = remove.closest(".project-tile").querySelector("strong").textContent;
+        $("deleteProjectError").hidden = true;
+        dialog.showModal();
+        return;
+      }
+      var button = e.target.closest("button[data-project]");
+      if (!button) return;
+      openProject(button.dataset.project);
     });
     $("tabs").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-tab]");
       if (b) switchTab(b.getAttribute("data-tab"));
     });
-    renderAll();
+  }
+  function showProjects() {
+    stopAnim();
+    stopPathAnim();
+    $("workspace").classList.add("hidden");
+    $("projectsButton").hidden = true;
+    $("projects").classList.remove("hidden");
+    if (!CAT) {
+      $("projectCards").innerHTML = '<p>Data bundle not found. Run <code>node tools/build-data.mjs</code> and reload.</p>';
+      return;
+    }
+    var cards = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
+      var saved = projects[ex.id];
+      return projectCard(ex.id, saved ? saved.customer.company : ex.company, ex.label);
+    });
+    Object.keys(projects).filter(function (id) { return !EX.some(function (ex) { return ex.id === id; }); }).forEach(function (id) {
+      cards.push(projectCard(id, projects[id].customer.company, "Custom project"));
+    });
+    $("projectCards").innerHTML = cards.join("") +
+      '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>';
+    window.scrollTo(0, 0);
+    $("welcome").focus();
+  }
+  function projectCard(id, name, label) {
+    var title = esc(name || "Untitled project");
+    return '<div class="project-tile"><button class="project-card" type="button" data-project="' + esc(id) + '"><strong>' +
+      title + '</strong><span>' + esc(label) + '</span></button>' +
+      '<button class="ghost project-delete" type="button" data-delete-project="' + esc(id) + '" aria-label="Delete ' + title + '">' +
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';
+  }
+  function openProject(id) {
+    if (id === "new") {
+      var n = 1;
+      while (projects["custom-" + n]) n++;
+      id = "custom-" + n;
+      projects[id] = blankState();
+    }
+    var ex = EX.find(function (example) { return example.id === id; });
+    state = projects[id] || (projects[id] = stateFromExample(ex));
+    $("projects").classList.add("hidden");
+    $("workspace").classList.remove("hidden");
+    $("projectsButton").hidden = false;
+    save();
+    switchTab("customer");
+    window.scrollTo(0, 0);
+    $("companyLine").focus();
   }
   function switchTab(t) {
     stopAnim(); stopPathAnim();
-    currentTab = t;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === t); });
     document.querySelectorAll(".tab").forEach(function (s) {
       s.classList.toggle("hidden", s.id !== "tab-" + t);
@@ -130,9 +216,8 @@
     });
     render(t);
   }
-  function renderAll() { $("exampleSel").value = state.exampleId || ""; render("customer"); switchTab(currentTab); }
   function render(t) {
-    $("companyLine").textContent = state.customer.company || "";
+    $("companyLine").textContent = state.customer.company || "Untitled project";
     ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, paths: renderPaths, sources: renderSources })[t]();
   }
 
@@ -180,7 +265,7 @@
         if (oldName != null) Object.keys(state.proposed.placement).forEach(function (k) { if (state.proposed.placement[k] === oldName) state.proposed.placement[k] = t.value; });
         if (parts[0] === "tools" && parts[2] === "category") { save(); renderCustomer(); return; }
       }
-      save(); $("companyLine").textContent = state.customer.company;
+      save(); $("companyLine").textContent = state.customer.company || "Untitled project";
     };
     el.onclick = function (e) {
       var t = e.target;
@@ -249,7 +334,7 @@
   function layoutToggle() {
     return '<div class="row" style="margin-top:10px"><span class="muted">Layout:</span><button class="ghost small" data-layout="side">Side by side</button><button class="ghost small" data-layout="stacked">Stacked (larger diagrams)</button></div>';
   }
-  function lanesClass(tab) { var l = (state.layout || {})[tab] || (tab === "diagrams" ? "stacked" : "side"); return "lanes" + (l === "stacked" ? " stacked" : ""); }
+  function lanesClass(tab) { var l = (state.layout || {})[tab] || "side"; return "lanes" + (l === "stacked" ? " stacked" : ""); }
   function bindLayout(tab) {
     var el = $("tab-" + tab);
     if (el.getAttribute("data-layout-bound")) return;

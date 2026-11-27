@@ -5,7 +5,7 @@ window.APP_CONFIG = {
   APP_NAME: "SecSim by MAAU",
 
   // The person using it. Shown on the welcome screen: "Welcome, <USER_NAME>".
-  USER_NAME: "Your Name Here",
+  USER_NAME: "M Abdullah A U",
 
   // Demo login only. This is NOT real security: anyone can read these values
   // in the page source. Never use it to protect real client data.
