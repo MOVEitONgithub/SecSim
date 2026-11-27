@@ -24,7 +24,7 @@
 
   function topologyIcon(item) {
     if (item.id === "internet") return "internet";
-    if (item.id === "endpoints") return "endpoint";
+    if (item.id === "endpoints" || item.id === "remote-users") return "endpoint";
     if (item.id === "cloud-services") return "cloud";
     if (item.kind === "host" || item.kind === "newhost") return "server";
     if (item.kind === "appliance") return "firewall";

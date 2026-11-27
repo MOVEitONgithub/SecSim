@@ -55,6 +55,34 @@ for (const ex of examples.examples) {
   assert(hw.unplaced.length === 0, `${ex.id}: every on-prem component should be placed`);
   M.blockModel(st, catalog, "proposed"); M.deployModel(st, catalog, "proposed");
 
+  // Traffic paths: print and check hairpins / metrics.
+  const T = {};
+  for (const lane of ["current", "proposed"]) {
+    T[lane] = M.trafficAnalysis(st, catalog, lane);
+    for (const f of T[lane].flows) {
+      if (verbose || f.hairpin) console.log(`  ${lane.padEnd(8)} ${f.id.padEnd(13)} hops=${f.hops} lat=${f.latency}ms tls=${f.inspections}${f.hairpin ? "  HAIRPIN at " + f.hairpin.label : ""}${f.unreachable ? "  UNREACHABLE" : ""}`);
+      if (verbose) console.log("      " + f.path.map((n) => n.label + (n.inspect ? "[TLS]" : "")).join(" > "));
+      assert(f.unreachable || (f.hops >= 0 && f.latency > 0), `${ex.id}/${lane}/${f.id}: metrics missing`);
+    }
+    console.log(`  ${lane} bypasses: ${T[lane].bypasses.map((b) => b.id).join(", ")} | pinning: ${T[lane].pinning.map((p) => p.entry.id).join(", ")}`);
+  }
+  const fl = (lane, id) => T[lane].flows.find((f) => f.id === id);
+  if (ex.id === "onprem") {
+    assert(fl("current", "remote-saas").hairpin, "onprem: full-tunnel VPN must hairpin at HQ (current)");
+    assert(fl("proposed", "remote-saas").hairpin, "onprem: VPN kept in proposal, so the hairpin must remain (honesty)");
+  }
+  if (ex.id === "hybrid") {
+    assert(fl("current", "remote-saas").hairpin, "hybrid: current full-tunnel VPN hairpins");
+    assert(!fl("proposed", "remote-saas").hairpin, "hybrid: Prisma Access removes the SaaS hairpin");
+    assert(fl("proposed", "remote-saas").latency < fl("current", "remote-saas").latency, "hybrid: proposed remote SaaS latency should be lower");
+    assert(fl("proposed", "remote-cloud").hairpin, "hybrid: cloud app via service connection still hairpins through HQ");
+    assert(T.proposed.pinning.some((p) => p.entry.id === "cs-sensor"), "hybrid: Falcon pinning entry expected");
+  }
+  if (ex.id === "cloud") {
+    assert(!T.current.flows.some((f) => f.hairpin) && !T.proposed.flows.some((f) => f.hairpin), "cloud: no hairpins expected");
+    assert(T.current.bypasses.some((b) => b.id === "no-remote-control"), "cloud: current remote users bypass all network controls");
+  }
+
   if (ex.id === "onprem") assert(hw.hosts.find((h) => h.server.name === "ESX-02").worst === "exceeds", "onprem: ESX-02 should be flagged as exceeding");
   if (ex.id === "hybrid") assert(out.ransomware.cur.verdict.kind === "blocked", "hybrid: current EDR should already block ransomware");
 }

@@ -5,7 +5,8 @@
     "statuses": {
       "VERIFIED": "Confirmed on the cited primary source on the access date.",
       "PARTIAL": "Part of the fact is confirmed; the note says which part is not.",
-      "UNVERIFIED": "Could not be confirmed. Never present as fact."
+      "UNVERIFIED": "Could not be confirmed. Never present as fact.",
+      "MODEL": "Derived by SecSim's routing model from your inputs and the sourced facts; not a vendor statement."
     },
     "disclaimer": "Not affiliated with, endorsed by or sponsored by Forcepoint, Palo Alto Networks or CrowdStrike. Product names are trademarks of their owners. Facts are taken from public documentation on the access date shown and may have changed since."
   },
@@ -46,7 +47,16 @@
     "cs-ransomware": { "title": "CrowdStrike ransomware protection page", "url": "https://www.crowdstrike.com/en-us/platform/endpoint-security/ransomware-protection/", "accessed": "2026-11-27" },
     "cs-identity": { "title": "CrowdStrike Next-Gen Identity Security: Identity Protection page", "url": "https://www.crowdstrike.com/en-us/platform/next-gen-identity-security/identity-protection/", "accessed": "2026-11-27" },
     "cs-siem": { "title": "CrowdStrike Falcon Next-Gen SIEM page", "url": "https://www.crowdstrike.com/en-us/platform/next-gen-siem/", "accessed": "2026-11-27" },
-    "cs-logscale": { "title": "CrowdStrike Falcon LogScale page", "url": "https://www.crowdstrike.com/en-us/platform/next-gen-siem/falcon-logscale/", "accessed": "2026-11-27" }
+    "cs-logscale": { "title": "CrowdStrike Falcon LogScale page", "url": "https://www.crowdstrike.com/en-us/platform/next-gen-siem/falcon-logscale/", "accessed": "2026-11-27" },
+    "ms-netprinciples": {"title": "Microsoft 365 network connectivity principles (Microsoft Learn, updated 2026-10-30)", "url": "https://learn.microsoft.com/en-us/microsoft-365/enterprise/microsoft-365-network-connectivity-principles", "accessed": "2026-11-27"},
+    "pan-decrypt-excl": {"title": "Palo Alto Networks Predefined Decryption Exclusions (PAN-OS 11.1)", "url": "https://docs.paloaltonetworks.com/pan-os/11-1/pan-os-admin/decryption/decryption-exclusions/palo-alto-networks-predefined-decryption-exclusions", "accessed": "2026-11-27"},
+    "pan-scm-decrypt": {"title": "Strata Cloud Manager / Prisma Access decryption help; read via search-engine excerpt only", "url": "https://docs.paloaltonetworks.com/help/shared/shared/decryption", "accessed": "2026-11-27"},
+    "pan-xdr-resources": {"title": "Cortex XDR: Enable access to required PANW resources", "url": "https://cortex-docs.paloaltonetworks.com/cortex-xdr/onboard-cortex-xdr/deployment-steps/activate-cortex-xdr/enable-access-to-required-panw-resources.md", "accessed": "2026-11-27"},
+    "pan-gp-internal": {"title": "GlobalProtect Portals Agent Internal Tab (internal host detection, PAN-OS 11.1 help)", "url": "https://docs.paloaltonetworks.com/ngfw/help/11-1/globalprotect/network-globalprotect-portals/globalprotect-portals-agent-configuration-tab/globalprotect-portals-agent-internal-tab", "accessed": "2026-11-27"},
+    "cs-pinning": {"title": "CrowdStrike blog: Tech Analysis: Addressing Claims About Falcon Sensor Vulnerability (2024-08-07)", "url": "https://www.crowdstrike.com/en-us/blog/tech-analysis-addressing-claims-about-falcon-sensor-vulnerability/", "accessed": "2026-11-27"},
+    "fp-smartedge-bypass": {"title": "Forcepoint: Configuring bypass and exclusion controls for SmartEdge Agent", "url": "https://help.forcepoint.com/fpone/deploy/rhtml/guid-5906e67e-7d00-4bd2-be3d-e241a4546bca.html", "accessed": "2026-11-27"},
+    "fp-ssl-bypass": {"title": "Forcepoint: Bypassing SSL decryption for specific sites", "url": "https://help.forcepoint.com/fpone/cloud-web/onlinehelp/guid-9f9e0a5b-1b99-4cca-8aa3-e77a7cca7515.html", "accessed": "2026-11-27"},
+    "fp-pinned-apps": {"title": "Forcepoint Mobile Endpoint Agent (iOS): Certificate-pinned apps and SSL/TLS bypass domains", "url": "https://help.forcepoint.com/fpdsc/mobile-endpoint-agent/ios/online-help/guid-c62f1d81-cbaf-4e0f-ad06-652466fd8677.html", "accessed": "2026-11-27"}
   },
 
   "vendors": [
@@ -385,5 +395,358 @@
         { "id": "l3", "label": "Credential reuse against other servers", "zone": "internal", "caps": ["lateral-movement-detect", "log-correlation"], "missNote": "No identity or lateral-movement detection." }
       ]
     }
-  ]
+  ],
+
+  "network": {
+    "_note": "Traffic-path model. Facts here are sourced; the latency values and configuration switches are ASSUMED inputs that you should replace with the customer's real figures.",
+    "concepts": {
+      "hairpin": {
+        "text": "A network hairpin happens when WAN or VPN traffic bound for a destination is first sent to another intermediate location (for example a head office) and then back out, adding latency and possibly redirecting to a distant endpoint.",
+        "status": "VERIFIED",
+        "sources": [
+          "ms-netprinciples"
+        ]
+      },
+      "localEgress": {
+        "text": "Microsoft recommends local egress at the user's location and, for VPN users, letting Microsoft 365 connect directly instead of over the VPN tunnel (split tunnel).",
+        "status": "VERIFIED",
+        "sources": [
+          "ms-netprinciples"
+        ]
+      },
+      "pinning": {
+        "text": "A certificate-pinned application terminates the connection when it detects a certificate mismatch, so TLS inspection cannot be performed on it. Its domains must be bypassed from inspection for the app to work.",
+        "status": "VERIFIED",
+        "sources": [
+          "fp-pinned-apps"
+        ]
+      },
+      "exclusionEffect": {
+        "text": "Traffic on a decryption exclusion list is not decrypted. The NGFW still applies Security policy to the encrypted session, but cannot inspect or further enforce on its content.",
+        "status": "VERIFIED",
+        "sources": [
+          "pan-decrypt-excl"
+        ]
+      }
+    },
+    "params": [
+      {
+        "id": "remoteUsers",
+        "label": "Customer has remote / travelling users",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "id": "vpnMode",
+        "label": "Current remote-access VPN tunnel mode",
+        "type": "select",
+        "options": [
+          "full",
+          "split"
+        ],
+        "default": "full",
+        "note": "Full tunnel sends all traffic to HQ; split tunnel sends only corporate ranges."
+      },
+      {
+        "id": "decryptCurrent",
+        "label": "Current NGFW / web proxy decrypts TLS",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "id": "decryptProposed",
+        "label": "Proposed NGFW / cloud proxies decrypt TLS (policy enabled)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "id": "gpInternalDetection",
+        "label": "GlobalProtect internal host detection configured (office users stay local)",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "id": "smartEdgeMode",
+        "label": "Forcepoint SmartEdge mode",
+        "type": "select",
+        "options": [
+          "all",
+          "managed"
+        ],
+        "default": "all",
+        "note": "'all' = proxy all HTTP traffic; 'managed' = only managed-app traffic (vendor options)."
+      },
+      {
+        "id": "smartEdgeExcludePrivate",
+        "label": "SmartEdge: private networks excluded from proxying",
+        "type": "bool",
+        "default": false,
+        "note": "Vendor default: private networks ARE proxied unless excluded."
+      },
+      {
+        "id": "lan",
+        "label": "LAN segment RTT (ms)",
+        "type": "number",
+        "default": 1
+      },
+      {
+        "id": "userToInternet",
+        "label": "Remote user to nearby Internet / SaaS (ms)",
+        "type": "number",
+        "default": 10
+      },
+      {
+        "id": "userToHq",
+        "label": "Remote user to HQ over the Internet (ms)",
+        "type": "number",
+        "default": 35
+      },
+      {
+        "id": "userToPop",
+        "label": "Remote user to nearest cloud security PoP (ms)",
+        "type": "number",
+        "default": 10
+      },
+      {
+        "id": "hqToInternet",
+        "label": "HQ edge to SaaS / Internet (ms)",
+        "type": "number",
+        "default": 10
+      },
+      {
+        "id": "hqToPop",
+        "label": "HQ edge to cloud security PoP (ms)",
+        "type": "number",
+        "default": 10
+      },
+      {
+        "id": "popToInternet",
+        "label": "Cloud PoP to SaaS / Internet (ms)",
+        "type": "number",
+        "default": 5
+      },
+      {
+        "id": "popToHq",
+        "label": "Cloud PoP to HQ / datacentre connector (ms)",
+        "type": "number",
+        "default": 15
+      },
+      {
+        "id": "popToCloud",
+        "label": "Cloud PoP to IaaS connector (ms)",
+        "type": "number",
+        "default": 8
+      },
+      {
+        "id": "hqToCloud",
+        "label": "HQ to IaaS (VPC/VNet) (ms)",
+        "type": "number",
+        "default": 20
+      },
+      {
+        "id": "inspectMs",
+        "label": "Added per TLS inspection point (ms)",
+        "type": "number",
+        "default": 3
+      },
+      {
+        "id": "deviceMs",
+        "label": "Added per other network device (ms)",
+        "type": "number",
+        "default": 0.5
+      }
+    ],
+    "inspection": {
+      "pan-pa": {
+        "text": "PAN-OS NGFW decrypts TLS when a decryption policy is configured; pinned-certificate sites are on a predefined exclusion list.",
+        "status": "VERIFIED",
+        "sources": [
+          "pan-decrypt-excl"
+        ]
+      },
+      "pan-vm": {
+        "text": "PAN-OS NGFW decrypts TLS when a decryption policy is configured; pinned-certificate sites are on a predefined exclusion list.",
+        "status": "VERIFIED",
+        "sources": [
+          "pan-decrypt-excl"
+        ]
+      },
+      "pa-mu": {
+        "text": "Prisma Access supports decryption, with global custom exclusions and a predefined exclusion list managed in Strata Cloud Manager.",
+        "status": "PARTIAL",
+        "sources": [
+          "pan-scm-decrypt"
+        ],
+        "note": "Read via search excerpt only."
+      },
+      "dsc-swg": {
+        "text": "Forcepoint's cloud proxy decrypts TLS; the SSL Decryption Bypass option defines sites that are not decrypted as they flow through the proxy.",
+        "status": "VERIFIED",
+        "sources": [
+          "fp-ssl-bypass"
+        ]
+      }
+    },
+    "tlsSensitive": [
+      {
+        "id": "cs-sensor",
+        "component": "cs-sensor",
+        "client": "CrowdStrike Falcon sensor",
+        "server": "CrowdStrike cloud (content / channel-file updates)",
+        "pins": {
+          "text": "CrowdStrike states it uses certificate pinning when updates are delivered to the Falcon sensor, to prevent man-in-the-middle interception.",
+          "status": "VERIFIED",
+          "sources": [
+            "cs-pinning"
+          ],
+          "note": "The statement covers update delivery; whether all sensor-to-cloud traffic is pinned is not stated publicly."
+        },
+        "action": {
+          "text": "Exclude the CrowdStrike cloud hostnames from TLS decryption at the inspection points listed. A decrypting device presents its own certificate, which a pinned client rejects.",
+          "status": "PARTIAL",
+          "sources": [
+            "cs-pinning",
+            "fp-pinned-apps"
+          ],
+          "note": "Mismatch behaviour is documented generally for pinned apps. CrowdStrike's own exclusion instructions are in login-only docs."
+        }
+      },
+      {
+        "id": "xdr-agent",
+        "component": "xdr-agent",
+        "client": "Cortex XDR agent",
+        "server": "Cortex XDR tenant and distributions.traps.paloaltonetworks.com",
+        "pins": {
+          "text": "Palo Alto's public docs do not say whether the agent pins certificates.",
+          "status": "UNVERIFIED",
+          "sources": [],
+          "note": "Not found on the pages read."
+        },
+        "action": {
+          "text": "If you use SSL decryption and the agent has trouble connecting, add the required Cortex XDR FQDNs to the SSL Decryption Exclusion list (Device > Certificate Management > SSL Decryption Exclusion).",
+          "status": "VERIFIED",
+          "sources": [
+            "pan-xdr-resources"
+          ]
+        }
+      },
+      {
+        "id": "pinned-apps",
+        "generic": true,
+        "client": "Certificate-pinned apps (vendor examples: Apple iMessage, Apple App Store, Google Gemini on iOS)",
+        "server": "Their own vendors",
+        "pins": {
+          "text": "These apps terminate the connection on a certificate mismatch; inspection cannot be performed on their traffic.",
+          "status": "VERIFIED",
+          "sources": [
+            "fp-pinned-apps"
+          ]
+        },
+        "action": {
+          "text": "Rely on the vendor's predefined exclusion list (PAN-OS marks such entries 'pinned-cert') or add bypass domains; otherwise the app fails or is blocked.",
+          "status": "VERIFIED",
+          "sources": [
+            "pan-decrypt-excl",
+            "fp-pinned-apps"
+          ]
+        }
+      },
+      {
+        "id": "m365",
+        "generic": true,
+        "client": "Microsoft 365 apps (not a pinning case)",
+        "server": "Microsoft 365",
+        "pins": {
+          "text": "Microsoft does not describe this as pinning, but recommends bypassing Microsoft 365 domains from TLS decryption, traffic interception and deep packet inspection.",
+          "status": "VERIFIED",
+          "sources": [
+            "ms-netprinciples"
+          ]
+        },
+        "action": {
+          "text": "If you follow Microsoft's guidance, exclude Microsoft 365 at the inspection points listed and cover its data with endpoint DLP or API-based CASB instead.",
+          "status": "PARTIAL",
+          "sources": [
+            "ms-netprinciples"
+          ],
+          "note": "The bypass recommendation is verified; the compensating-control suggestion is SecSim's design advice."
+        }
+      }
+    ],
+    "bypass": {
+      "split-tunnel": {
+        "text": "With a split-tunnel VPN, remote users' Internet and SaaS traffic leaves locally and bypasses every HQ perimeter control.",
+        "status": "PARTIAL",
+        "sources": [
+          "ms-netprinciples"
+        ],
+        "note": "Microsoft documents split tunnelling for Microsoft 365; the exact scope depends on the customer's VPN configuration."
+      },
+      "no-remote-control": {
+        "text": "Remote users have no VPN and no cloud security service, so their Internet traffic bypasses all network controls; only endpoint controls apply.",
+        "status": "MODEL",
+        "sources": []
+      },
+      "decrypt-exclusions": {
+        "text": "Traffic excluded from decryption (pinned-certificate apps, excluded sites and categories) bypasses content inspection at these points: URL-path checks, file analysis and inline DLP do not see it. Only encrypted-level policy applies.",
+        "status": "VERIFIED",
+        "sources": [
+          "pan-decrypt-excl",
+          "fp-ssl-bypass"
+        ]
+      },
+      "m365": {
+        "text": "If Microsoft's guidance is followed, Microsoft 365 traffic bypasses TLS inspection and proxies at these points.",
+        "status": "VERIFIED",
+        "sources": [
+          "ms-netprinciples"
+        ]
+      },
+      "gp-internal": {
+        "text": "Office users: with internal host detection, the GlobalProtect app recognises it is inside the network and does not tunnel to an external gateway, so office traffic bypasses Prisma Access and relies on the HQ edge controls.",
+        "status": "VERIFIED",
+        "sources": [
+          "pan-gp-internal"
+        ],
+        "note": "Verified: the app connects to an internal gateway if one is configured. SecSim assumes no internal gateway, so traffic goes via the HQ edge."
+      },
+      "ztna-perimeter": {
+        "text": "Private-app sessions arrive through the ZTNA connector's outbound connection, bypassing the HQ perimeter firewall's inbound path. Enforcement moves to the cloud service and connector.",
+        "status": "PARTIAL",
+        "sources": [
+          "pan-ztna",
+          "fp-sse-ztna-ova"
+        ],
+        "note": "Prisma states the connector needs no routing from the customer infrastructure. That HQ perimeter inspection is skipped is SecSim's inference."
+      },
+      "smartedge-bypass": {
+        "text": "SmartEdge: sites, domains, IPs and networks on the bypass/exclusion lists bypass the cloud proxy. In 'managed apps only' mode, all other web traffic bypasses it.",
+        "status": "VERIFIED",
+        "sources": [
+          "fp-smartedge-bypass"
+        ]
+      },
+      "smartedge-private": {
+        "text": "SmartEdge proxies private networks by default unless they are excluded, so office users' traffic to internal web apps is sent to the cloud proxy (a hairpin).",
+        "status": "VERIFIED",
+        "sources": [
+          "fp-smartedge-bypass"
+        ],
+        "note": "Verified: private networks are proxied by default unless excluded. The resulting path and latency are SecSim's model."
+      },
+      "endpoint-controls": {
+        "text": "Endpoint controls (EDR, endpoint DLP, AV) run on the device, so network bypasses such as split tunnelling or decryption exclusions do not remove them.",
+        "status": "MODEL",
+        "sources": []
+      },
+      "unmanaged": {
+        "text": "Agent-based controls do not cover unmanaged or BYOD devices without the agent. Forcepoint offers Cloud SWG (agentless) for cases where the SmartEdge agent cannot be deployed.",
+        "status": "PARTIAL",
+        "sources": [
+          "fp-sse-admin"
+        ],
+        "note": "The Cloud SWG fallback is verified; the coverage gap is SecSim's inference."
+      }
+    }
+  }
 }

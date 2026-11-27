@@ -57,6 +57,13 @@ for (const ex of examples) {
     await sleep(250);
     if (ex === examples[0] || tab === "diagrams" || tab === "hardware") await shot(`${ex}-${tab}`);
   }
+  await evalJs(`document.querySelector('[data-tab="paths"]').click()`);
+  await sleep(300);
+  const hp = await evalJs(`[document.querySelectorAll('.flow-card').length, document.querySelectorAll('.hop.hairpin').length, document.querySelectorAll('#tab-paths table.t tbody tr').length]`);
+  report.push(`${ex}/paths: flows=${hp[0]} hairpin-marks=${hp[1]} table-rows=${hp[2]}`);
+  await evalJs(`document.getElementById('flowSel').value = document.querySelector('.flow-card .hop.hairpin') ? document.querySelector('.hop.hairpin').closest('.flow-card').querySelector('[data-animflow]').dataset.animflow : document.getElementById('flowSel').value; document.getElementById('flowSel').dispatchEvent(new Event('change', {bubbles:true})); document.getElementById('flowPlay').click()`);
+  await sleep(7000);
+  await shot(`${ex}-paths`);
   await evalJs(`document.querySelector('[data-tab="attack"]').click()`);
   await sleep(200);
   const scen = await evalJs(`Array.from(document.querySelectorAll('[data-scen]')).map(b=>b.dataset.scen)`);

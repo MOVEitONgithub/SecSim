@@ -120,20 +120,20 @@
     renderAll();
   }
   function switchTab(t) {
-    stopAnim();
+    stopAnim(); stopPathAnim();
     currentTab = t;
     document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === t); });
     document.querySelectorAll(".tab").forEach(function (s) {
       s.classList.toggle("hidden", s.id !== "tab-" + t);
       // Diagrams and Attack both draw lanes with the same element ids; keep only the visible one.
-      if (s.id !== "tab-" + t && (s.id === "tab-diagrams" || s.id === "tab-attack")) s.innerHTML = "";
+      if (s.id !== "tab-" + t && (s.id === "tab-diagrams" || s.id === "tab-attack" || s.id === "tab-paths")) s.innerHTML = "";
     });
     render(t);
   }
   function renderAll() { $("exampleSel").value = state.exampleId || ""; render("customer"); switchTab(currentTab); }
   function render(t) {
     $("companyLine").textContent = state.customer.company || "";
-    ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, sources: renderSources })[t]();
+    ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, paths: renderPaths, sources: renderSources })[t]();
   }
 
   // ---------------- 1. Customer ----------------
@@ -395,6 +395,139 @@
     });
   }
 
+  // ---------------- 6. Traffic paths: hairpins, measures, bypasses, pinning ----------------
+  var pathAnim = { timers: [], flow: null };
+  function stopPathAnim() { pathAnim.timers.forEach(clearTimeout); pathAnim.timers = []; }
+  function fact2(f) { return f ? esc(f.text) + " " + badge(f.status) + srcLinks(f.sources) + (f.note ? '<span class="why">' + esc(f.note) + "</span>" : "") : ""; }
+  function pathStrip(f) {
+    if (!f) return '<div class="muted">Not applicable in this lane.</div>';
+    if (f.unreachable) return '<div class="muted">' + esc(f.unreachable) + "</div>";
+    var hpDone = false;
+    return '<div class="path">' + f.path.map(function (n, i) {
+      var hp = !hpDone && f.hairpin && f.hairpin.at === n.id && (n.turn || n.kind === "pop");
+      if (hp) hpDone = true;
+      var tip = [n.label, n.inspect ? "TLS inspection by " + n.inspect.by + " [" + n.inspect.status + "]: " + n.inspect.note : "", n.note || ""].filter(Boolean).join(" | ");
+      return (i ? '<span class="arrow" aria-hidden="true">→</span>' : "") + '<span class="hop k-' + n.kind + (n.inspect ? " tls" : "") + (hp ? " hairpin" : "") + '" title="' + esc(tip) + '">' +
+        esc(n.label) + (n.inspect ? ' <i class="tlsmark">TLS</i>' : "") + (hp ? ' <i class="hpmark">↩ hairpin</i>' : "") + "</span>";
+    }).join("") + "</div>";
+  }
+  function metrics(f) {
+    if (!f || f.unreachable) return "";
+    return '<div class="metrics"><span><b>' + f.hops + "</b> hops</span><span>≈ <b>" + f.latency + "</b> ms</span><span><b>" + f.inspections + "</b> TLS inspection point" + (f.inspections === 1 ? "" : "s") + "</span>" +
+      (f.hairpin ? '<span class="hp-flag">Hairpin</span>' : '<span class="ok-flag">No hairpin</span>') + "</div>" +
+      (f.hairpin ? '<div class="why">↩ ' + esc(f.hairpin.reason) + "</div>" : "") + f.notes.map(function (t) { return '<div class="why">' + esc(t) + "</div>"; }).join("");
+  }
+  function delta(c, p) {
+    if (!c || !p || c.unreachable || p.unreachable) return "";
+    var out = [], d = Math.round((p.latency - c.latency) * 10) / 10;
+    if (c.hairpin && !p.hairpin) out.push('<span class="ok-flag">Hairpin removed</span>');
+    if (!c.hairpin && p.hairpin) out.push('<span class="hp-flag">Hairpin introduced</span>');
+    if (c.hairpin && p.hairpin) out.push('<span class="hp-flag">Hairpin remains</span>');
+    out.push("Latency " + (d > 0 ? "+" : "") + d + " ms");
+    out.push("Hops " + (p.hops - c.hops >= 0 ? "+" : "") + (p.hops - c.hops));
+    out.push("TLS points " + (p.inspections - c.inspections >= 0 ? "+" : "") + (p.inspections - c.inspections));
+    return '<div class="delta">Change (proposed vs current): ' + out.join(" · ") + "</div>";
+  }
+  function renderPaths() {
+    stopPathAnim();
+    var N = CAT.network, T = { current: M.trafficAnalysis(state, CAT, "current"), proposed: M.trafficAnalysis(state, CAT, "proposed") };
+    var P = T.current.params, ids = [];
+    ["current", "proposed"].forEach(function (l) { T[l].flows.forEach(function (f) { if (ids.indexOf(f.id) < 0) ids.push(f.id); }); });
+    function fl(l, id) { return T[l].flows.filter(function (f) { return f.id === id; })[0]; }
+    if (!pathAnim.flow || ids.indexOf(pathAnim.flow) < 0) pathAnim.flow = ids[0];
+
+    var h = '<div class="panel"><h3>Traffic paths, hairpins, bypasses and certificate pinning</h3><p class="hint">SecSim builds the path each typical flow takes in both lanes, from your inputs and documented product behaviour. Paths, hops and latency are a <b>model</b> ' + badge("MODEL") + ', not a measurement.</p>' +
+      '<div class="fact"><b>Hairpin:</b> ' + fact2(N.concepts.hairpin) + "</div>" +
+      '<div class="fact"><b>Why it matters:</b> ' + fact2(N.concepts.localEgress) + "</div>" +
+      '<div class="grid3"><div class="measure"><b>Hops</b><p>Network and security elements between the user and the destination: switches, firewalls, routers, cloud PoPs, connectors. The Internet counts as one hop because the ISP routers inside it are unknown.</p></div>' +
+      '<div class="measure"><b>Latency (≈ ms)</b><p>The sum of the assumed segment round-trip times, plus a small cost per device and per TLS inspection. Replace the defaults below with the customer\'s measured RTTs (ping or traceroute).</p></div>' +
+      '<div class="measure"><b>TLS inspection points</b> <span class="muted">(third measure)</span><p>How many devices decrypt the traffic. Each one adds latency, needs its CA trusted on endpoints, is a place where certificate-pinned apps break, and is where decryption exclusions (bypasses) must be configured. That is why it is the third measure.</p></div></div></div>';
+
+    // Assumptions
+    h += '<div class="panel"><h3>Network assumptions ' + badge("ASSUMED") + '</h3><p class="hint">' + esc(N._note) + ' Changes apply to both lanes. <button class="ghost small" id="netReset">Reset to defaults</button></p><div class="assume">' +
+      N.params.map(function (p) {
+        var v = P[p.id], ctl;
+        if (p.type === "bool") ctl = '<input type="checkbox" data-net="' + p.id + '"' + (v ? " checked" : "") + ">";
+        else if (p.type === "select") ctl = '<select data-net="' + p.id + '">' + p.options.map(function (o) { return '<option' + (o === v ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("") + "</select>";
+        else ctl = '<input type="number" min="0" step="0.5" data-net="' + p.id + '" value="' + esc(v) + '">';
+        return '<label class="aitem' + (p.type === "bool" ? " bool" : "") + '" title="' + esc(p.note || "") + '">' + (p.type === "bool" ? ctl + " " + esc(p.label) : esc(p.label) + ctl) + "</label>";
+      }).join("") + "</div></div>";
+
+    // Flows
+    h += '<div class="panel"><h3>Flows: current vs proposed</h3><p class="hint">Hover any hop for details. <i class="tlsmark">TLS</i> marks a decrypting device. <i class="hpmark">↩ hairpin</i> marks where traffic turns around.</p>' +
+      ids.map(function (id) {
+        var c = fl("current", id), p = fl("proposed", id), any = c || p;
+        return '<div class="flow-card"><div class="flow-h"><b>' + esc(any.label) + '</b><button class="ghost small" data-animflow="' + id + '">▶ Show on diagrams</button></div>' +
+          '<div class="flow-lane"><span class="lane-tag current">Current</span>' + pathStrip(c) + metrics(c) + "</div>" +
+          '<div class="flow-lane"><span class="lane-tag proposed">Proposed</span>' + pathStrip(p) + metrics(p) + "</div>" + delta(c, p) + "</div>";
+      }).join("") + (ids.length ? "" : '<div class="muted">No flows: add servers or switch on remote users in the assumptions.</div>') + "</div>";
+
+    // Bypass matrix
+    function bypassTable(l) {
+      var B = T[l].bypasses;
+      return '<table class="t"><thead><tr><th>What</th><th>Bypasses</th><th>Why</th></tr></thead><tbody>' + (B.length ? B.map(function (b) {
+        return "<tr><td>" + esc(b.what) + "</td><td>" + esc(b.bypasses) + "</td><td>" + esc(b.text) + " " + badge(b.status) + srcLinks(b.sources) + (b.note ? '<span class="why">' + esc(b.note) + "</span>" : "") + "</td></tr>";
+      }).join("") : '<tr><td colspan="3" class="muted">No bypasses identified.</td></tr>') + "</tbody></table>";
+    }
+    h += '<div class="panel"><h3>What bypasses what</h3><p class="hint">' + badge("MODEL") + ' rows are SecSim\'s reasoning from your inputs. The others cite vendor documentation. ' + fact2(N.concepts.exclusionEffect) + '</p><div class="grid2"><div><div class="dlabel">Current</div>' + bypassTable("current") +
+      '</div><div><div class="dlabel">Proposed</div>' + bypassTable("proposed") + "</div></div></div>";
+
+    // Certificate pinning
+    function pinTable(l) {
+      var rows = T[l].pinning;
+      return '<table class="t"><thead><tr><th>Client (pinning is enforced here)</th><th>Talks to</th><th>Pinning / sensitivity</th><th>Exclusion needed at</th><th>Action</th></tr></thead><tbody>' + rows.map(function (r) {
+        var e = r.entry;
+        function at(list, who) { return list.length ? "<div><b>" + who + ":</b> " + esc(list.join(", ")) + "</div>" : '<div class="muted">' + who + ": no TLS inspection on this path, so nothing to exclude.</div>"; }
+        return "<tr><td>" + esc(e.client) + "</td><td>" + esc(e.server) + "</td><td>" + fact2(e.pins) + "</td><td>" + (state.customer.zones.internal ? at(r.office, "Office path") : "") + (P.remoteUsers ? at(r.remote, "Remote path") : "") + "</td><td>" + fact2(e.action) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    }
+    h += '<div class="panel"><h3>Certificate pinning: where it is done and where it bites</h3><p class="hint"><b>Pinning is always enforced by the client</b>: the app or agent checks that the server presents the certificate or key it expects. The network cannot change that. A device that decrypts TLS (an inspection point) presents its own certificate, so the pinned client refuses the connection. ' +
+      fact2(N.concepts.pinning) + ' SecSim therefore lists, for each pinned or decryption-sensitive client, the inspection points on its path where a decryption exclusion is required.</p>' +
+      '<div class="dlabel">Current</div>' + pinTable("current") + '<div class="dlabel" style="margin-top:12px">Proposed</div>' + pinTable("proposed") + "</div>";
+
+    // Diagrams for animation
+    h += '<div class="panel"><div class="row"><b>Animate a flow:</b><select id="flowSel">' + ids.map(function (id) { var f = fl("current", id) || fl("proposed", id); return '<option value="' + id + '"' + (id === pathAnim.flow ? " selected" : "") + ">" + esc(f.label) + "</option>"; }).join("") +
+      '</select><button class="primary" id="flowPlay">▶ Play</button></div><p class="hint" style="margin-top:8px">The token follows the path on both diagrams. Blue = TLS inspection point, red = hairpin turnaround.</p>' + layoutToggle() + "</div>" +
+      '<div class="' + lanesClass("paths") + '">' + laneHtml("current") + laneHtml("proposed") + "</div>";
+
+    var el = $("tab-paths");
+    el.innerHTML = h;
+    var ctl = drawLanes();
+    bindLayout("paths");
+    el.onchange = function (e) {
+      var t = e.target, k = t.getAttribute("data-net");
+      if (k) {
+        state.net = state.net || {};
+        state.net[k] = t.type === "checkbox" ? t.checked : t.type === "number" ? Number(t.value) : t.value;
+        save(); var y = window.scrollY; renderPaths(); window.scrollTo(0, y);
+      } else if (t.id === "flowSel") pathAnim.flow = t.value;
+    };
+    el.onclick = function (e) {
+      if (e.target.id === "netReset") { state.net = {}; save(); renderPaths(); return; }
+      var b = e.target.closest("[data-animflow]");
+      if (b) { pathAnim.flow = b.getAttribute("data-animflow"); $("flowSel").value = pathAnim.flow; play(); $("current-block").scrollIntoView({ behavior: "smooth", block: "start" }); }
+      if (e.target.id === "flowPlay") play();
+    };
+    function play() {
+      stopPathAnim();
+      ["current", "proposed"].forEach(function (l) {
+        var f = fl(l, pathAnim.flow);
+        ["block", "deploy"].forEach(function (k) {
+          var c = ctl[l][k];
+          c.reset();
+          if (!f || f.unreachable) return;
+          f.path.forEach(function (n, i) {
+            pathAnim.timers.push(setTimeout(function () {
+              c.moveTo(c.where(n.id, n.zone));
+              if (n.inspect) c.mark(n.id, "detected");
+              if (f.hairpin && f.hairpin.at === n.id) c.mark(n.id, "missed");
+            }, 300 + i * 800));
+          });
+        });
+      });
+    }
+  }
+
   // ---------------- Sources & catalog ----------------
   function renderSources() {
     var rows = [], tally = { VERIFIED: 0, PARTIAL: 0, UNVERIFIED: 0 };
@@ -405,6 +538,13 @@
       (p.ports || []).forEach(function (x) { add(p.name, x, "Port " + x.port); });
       (p.capabilities || []).forEach(function (x) { add(p.name, x, "Capability " + x.cap); });
     });
+    var NW = CAT.network;
+    if (NW) {
+      Object.keys(NW.concepts).forEach(function (k) { add("Traffic paths", NW.concepts[k], "Concept: " + k); });
+      Object.keys(NW.inspection).forEach(function (k) { add("Traffic paths", NW.inspection[k], "TLS inspection: " + k); });
+      NW.tlsSensitive.forEach(function (e) { add("Pinning: " + e.client, e.pins, "Pinning statement"); add("Pinning: " + e.client, e.action, "Recommended action"); });
+      Object.keys(NW.bypass).forEach(function (k) { if (NW.bypass[k].status !== "MODEL") add("Bypass", NW.bypass[k], k); });
+    }
     var h = '<div class="panel"><h3>Verification summary</h3><p class="hint">' + esc(CAT.meta.disclaimer) + " Catalog updated " + esc(CAT.meta.updated) + '. To correct or add a fact, edit <code>data/catalog.json</code>, then run <code>node tools/build-data.mjs</code>.</p><div class="row">' +
       badge("VERIFIED") + " " + tally.VERIFIED + " &nbsp; " + badge("PARTIAL") + " " + tally.PARTIAL + " &nbsp; " + badge("UNVERIFIED") + " " + tally.UNVERIFIED + "</div></div>";
     h += '<div class="panel"><h3>Facts that are not fully verified</h3><table class="t"><thead><tr><th>Where</th><th>Fact</th><th>Status</th><th>What is missing</th></tr></thead><tbody>' +

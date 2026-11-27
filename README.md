@@ -17,6 +17,7 @@ Accuracy comes first. Every product fact in [`data/catalog.json`](data/catalog.j
 | `VERIFIED` | Confirmed on the cited primary source (vendor documentation) on the access date shown. |
 | `PARTIAL` | Partly confirmed; a note says exactly which part is not. |
 | `UNVERIFIED` | Could not be confirmed. Never presented as fact. The UI shows a red badge. |
+| `MODEL` | Used only in the Traffic paths tab, for statements SecSim derives from your inputs (for example "remote users bypass all network controls"). Not a vendor claim. |
 
 Further rules:
 
@@ -64,6 +65,12 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
 - **3. Diagrams:** compare current and proposed architecture side by side or stacked. Deployment views use colored zones and icons for servers, network devices, endpoints, and cloud services. Hover, focus, or tap a device for its role and assigned software. Links illustrate logical zone flow.
 - **4. Hardware check:** assign each customer-hosted component to a host or to "new host". Requirements on one host are summed and compared to the documented minimum and recommended sizes. OS/hypervisor support and documented co-location rules are checked too. You get "All documented prerequisites fit" when they do, and "Unverified" where vendors publish no figure. Endpoint-agent prerequisites are listed separately.
 - **5. Attack simulation:** five scenarios animated on all four diagrams, with per-step outcome, acting control, verification badge and a plain-language verdict for each lane.
+- **6. Traffic paths:** for typical flows (office or remote user → SaaS, datacentre app, cloud app), SecSim builds the path in both lanes and shows:
+  - **Hairpins:** where traffic goes to an intermediate site (usually HQ) and back out. Full-tunnel VPN, service-connection backhaul and SmartEdge proxying of private networks are all detected.
+  - **Three measures per flow:** **hops**, **latency** (≈ ms, from editable assumptions) and **TLS inspection points** (how many devices decrypt the traffic).
+  - **What bypasses what:** for example split tunnels, decryption exclusions, Microsoft 365 bypass, GlobalProtect internal host detection, ZTNA connectors, SmartEdge bypass lists and unmanaged devices.
+  - **Certificate pinning:** which client enforces pinning, and at which inspection point on its path a decryption exclusion is needed.
+  - A ▶ button animates any flow on the block and deployment diagrams. Paths and latency are a **MODEL**: latency inputs are illustrative defaults, so replace them with measured RTTs.
 - **Sources & catalog:** verification counts, every non-verified fact with what is missing, the assumed generic categories, and all sources with access dates.
 
 ## Roadmap (planned, not built)

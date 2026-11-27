@@ -43,6 +43,23 @@ for (const p of catalog.products) {
     }
   }
 }
+// Network section (traffic paths). MODEL is allowed only for bypass statements, which are
+// SecSim's own reasoning and are labelled as such in the UI.
+const N = catalog.network;
+if (N) {
+  for (const [k, f] of Object.entries(N.concepts || {})) checkFact(`network.concepts.${k}`, f);
+  for (const [k, f] of Object.entries(N.inspection || {})) { checkFact(`network.inspection.${k}`, f); if (!compIndex.has(k)) errors.push(`network.inspection: unknown component ${k}`); }
+  for (const e of N.tlsSensitive || []) {
+    checkFact(`network.tlsSensitive.${e.id}.pins`, e.pins); checkFact(`network.tlsSensitive.${e.id}.action`, e.action);
+    if (!e.generic && !compIndex.has(e.component)) errors.push(`network.tlsSensitive.${e.id}: unknown component ${e.component}`);
+  }
+  for (const [k, f] of Object.entries(N.bypass || {})) {
+    if (f.status === "MODEL") { if ((f.sources || []).length) errors.push(`network.bypass.${k}: MODEL must not cite sources`); }
+    else checkFact(`network.bypass.${k}`, f);
+  }
+  for (const p of N.params || []) if (p.default === undefined) errors.push(`network.params.${p.id}: missing default`);
+}
+
 const productIds = new Set(catalog.products.map((p) => p.id));
 for (const ex of examples.examples) {
   for (const pid of ex.proposed.products) if (!productIds.has(pid)) errors.push(`example ${ex.id}: unknown product ${pid}`);

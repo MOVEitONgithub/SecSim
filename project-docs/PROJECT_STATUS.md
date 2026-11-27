@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (Step 2)_
+_Last updated: 2026-11-27 (Step 3: traffic paths)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -9,14 +9,19 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Phase 1 (Research): **done for this round.** Findings are in `data/catalog.json`.
 - Phase 2 (Prototype): **done.** It works in the browser, the model tests pass, and the browser smoke test reports no JS errors.
 - Step 2 (Appearance and deployment topology): **done.**
+- Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
 - Further simulator specifications are pending.
 
 ## Done
 - Project docs, README, LICENSE (MIT, your name is a placeholder).
-- Catalog: 12 products, 30 components, 34 sources. Facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED.
+- Catalog: 12 products, 30 components, 43 sources. Product facts: 71 VERIFIED, 24 PARTIAL, 8 UNVERIFIED. The new `network` section adds sourced facts on hairpins, decryption, pinning and bypasses (see Findings).
 - Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
 - Tooling: data validator/bundler, model tests (fairness assertions), headless-browser smoke test.
 - Light and dark palettes across the login page and all tabs. Light is the default, and the choice is stored in the browser.
+- **Traffic paths tab (Step 3):**
+  - Six typical flows per lane: office or remote user → SaaS, datacentre app, cloud app.
+  - Per flow: hairpin detection, hops, ≈ latency and TLS inspection points, with a change summary (current vs proposed).
+  - Editable network assumptions, a "what bypasses what" table, a certificate-pinning table, and animation on the diagrams.
 - Deployment topology displayed in both comparison lanes and the attack view. Colored zones, generic device icons, and solid or dashed logical links follow the visual reference. Device details show roles, assigned software, and verification status on hover, keyboard focus, or tap.
 
 ## In progress
@@ -36,6 +41,14 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - **2026-11-27:** The hardware check sums the **minimum** and the **recommended** requirements per host. On a hypervisor host, components count as separate VMs (co-location rules do not apply). On a bare OS, the documented co-location rules apply.
 - **2026-11-27:** The exfiltration scenario uses "channels" mode: USB, web and email are independent attempts, because one blocked channel does not stop an insider trying another.
 - **2026-11-27:** In the hybrid example, Forcepoint SSE was swapped for Palo Alto SaaS Security, to avoid an unrealistic double cloud proxy alongside Prisma Access.
+- **2026-11-27:** Third traffic measure = **TLS inspection points**. It drives latency, it is where certificate-pinned apps break, and it is where decryption exclusions (bypasses) must be configured, so it ties the other two requests together.
+- **2026-11-27:** Latency is computed from **ASSUMED, editable** segment RTTs plus per-device and per-inspection costs. No vendor publishes per-device latency figures, so none are claimed.
+- **2026-11-27:** Routing assumptions are explicit switches in the Traffic paths tab:
+  - a proposed NGFW replaces the current perimeter firewall;
+  - with GlobalProtect internal host detection and no internal gateway, office users go via the HQ edge;
+  - SmartEdge proxies "all HTTP" and private networks unless excluded (the vendor default);
+  - a ZTNA connector serves apps in the zone where it is placed.
+- **2026-11-27:** New status `MODEL` for statements SecSim derives itself (only in the traffic-paths bypass list). The validator forbids MODEL elsewhere and forbids MODEL entries citing sources.
 - **2026-11-27:** Example companies are fictional (Northwind Precision Manufacturing, Bluepeak Logistics, Skyline Health Analytics).
 
 ## Corrections to the original brief
@@ -48,7 +61,9 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
 2. Do you want named vendor products as "current tools" (for example "Customer already has Palo Alto NGFW"), or keep generic categories?
 3. Do you have a Forcepoint, Palo Alto or CrowdStrike support login? Several gaps (Falcon sensor sizing, the DLP Certified Product Matrix) are behind vendor logins.
-4. Should an inbound email-security product be added? None of the catalog products is modelled as an inbound mail gateway, so phishing step 1 has no proposed control.
+4. For traffic paths: do you want **branch offices** modelled (Prisma Remote Networks, SD-WAN)? Currently there is one HQ site plus remote users.
+5. Should latency defaults be set per region (for example, Pakistan/Gulf to the nearest PoP) instead of generic values? Real PoP locations would need per-vendor research.
+6. Should an inbound email-security product be added? None of the catalog products is modelled as an inbound mail gateway, so phishing step 1 has no proposed control.
 
 ## Findings
 **Verified (highlights):** Forcepoint DLP 10.4 management, supplemental, protector-disk/CPU and analytics sizing, OS support and ports; Cortex XDR Broker VM sizing, hypervisors and ports; Cortex XDR agent prerequisites; VM-Series sizing; Prisma Access components and ZTNA Connector sizing; Forcepoint SSE ZTNA connector sizing; Falcon Prevent, Insight XDR and Device Control descriptions.
@@ -60,6 +75,21 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Falcon OS support and cloud hostnames: from a Dell KB, a secondary source.
 - Prisma Access phishing URL blocking: depends on licence.
 - SaaS Security blocking: policy pages not read.
+
+**Traffic paths (Step 3):**
+- Verified:
+  - Microsoft's hairpin definition and its bypass and split-tunnel guidance.
+  - The PAN-OS predefined decryption exclusions: pinned-cert sites are not decrypted, and excluded traffic cannot be inspected.
+  - Forcepoint's SSL decryption bypass and SmartEdge bypass/exclusion controls, including that private networks are proxied by default.
+  - Forcepoint's list of pinned apps ("inspection cannot be performed").
+  - CrowdStrike pins certificates for **update delivery** to the sensor.
+  - Cortex XDR's advice to add its FQDNs to the SSL Decryption Exclusion list if the agent can't connect.
+  - GlobalProtect internal host detection.
+- Partial:
+  - Prisma Access decryption (search excerpt only).
+  - That a pinned Falcon sensor needs an exclusion: the general pinning behaviour is verified, but CrowdStrike's own instructions are behind a login.
+  - ZTNA bypassing the HQ perimeter (SecSim's inference).
+- Unverified: whether the Cortex XDR agent pins certificates; whether *all* Falcon sensor traffic (not just updates) is pinned.
 
 **Unverified:**
 - CrowdStrike Falcon sensor CPU/RAM/disk (not public).
@@ -79,11 +109,25 @@ The full live list is on the app's **Sources & catalog** tab.
 - Vendor docs change; facts carry access dates and need periodic re-checks.
 - `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches part-way through; some pages were read earlier in the session.
 - State is stored in the browser's localStorage; there is no import/export yet.
+- The traffic-path model is simplified:
+  - one HQ site, no branches;
+  - the Internet counts as one hop;
+  - the first application server in a zone stands in for "the app";
+  - latency is additive from assumed RTTs (no queuing or bandwidth effects).
+  - In the current lane, the "SaaS" flows also carry agent and pinned-app traffic for the pinning analysis.
 
 ## How to run
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Step 3 added the Traffic paths tab:
+  - hairpin detection;
+  - hops, latency and TLS inspection points per flow;
+  - the bypass matrix and the certificate-pinning table;
+  - the `network` catalog section with 9 new sources;
+  - a "Remote users" node on the diagrams;
+  - validator checks for the network facts;
+  - traffic assertions in the tests and a Traffic-paths step in the smoke test.
 - **2026-11-27:** Step 2 added the persisted Appearance selector, redesigned the palettes and deployment topology, and included configured network devices across all enabled zones in deployment views.
 - **2026-11-27:** Session 1. Research (Phase 1) plus a working prototype (Phase 2). Three fictional example companies. Fairness fixes after the first test run: protector web-DLP now needs an ICAP proxy; WildFire email analysis removed from phishing step 1; VPN-bypass rule for ZTNA; exfiltration evaluated per channel. Panorama hypervisor list removed (not sourced). Layout toggle added.
 - **2026-11-27:** Project docs created.
