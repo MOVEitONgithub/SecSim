@@ -364,3 +364,87 @@ table.t td.num input { width: 80px; }
 .topology .device-name { paint-order: stroke; stroke: var(--panel-2); stroke-width: 3px; }
 .cable-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 4px 0 2px; }
 .cable-legend svg { vertical-align: middle; margin-right: 4px; }
+
+.attack-monitor { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin:1rem 0; padding:1rem; border-radius:10px; background:#102337; color:#f1f7fd; }
+.attack-progress { flex-basis:100%; display:flex; gap:4px; }
+.attack-progress i { flex:1; height:4px; border-radius:2px; background:#385167; }
+.attack-progress .lit { background:#52e0cf; box-shadow:0 0 7px #36adac; }
+.attack-readout { font-size:.85rem; text-transform:capitalize; }
+.attack-readout.blocked { color:#86efac; }
+.attack-readout.detected,.attack-readout.partial { color:#fde68a; }
+.attack-readout.missed { color:#fda4af; }
+#tab-attack .diagram { --signal:var(--bad); }
+#tab-attack [data-outcome="blocked"] { --signal:#16946a; }
+#tab-attack [data-outcome="detected"], #tab-attack [data-outcome="partial"] { --signal:#c68010; }
+#tab-attack .trail { stroke:var(--signal); animation:attack-flow .9s linear infinite; }
+#tab-attack .token circle:first-child { stroke:var(--signal); fill:none; transform-box:fill-box; transform-origin:center; animation:attack-pulse 1.35s ease-out infinite; }
+#tab-attack .token .core { fill:var(--signal); filter:drop-shadow(0 0 3px var(--signal)); }
+@keyframes attack-flow { to { stroke-dashoffset:-22; } }
+@keyframes attack-pulse { from { transform:scale(.65); opacity:1; } to { transform:scale(1.75); opacity:.1; } }
+@media (prefers-reduced-motion:reduce) {
+  #tab-attack .trail, #tab-attack .token circle:first-child { animation:none; }
+  #tab-attack .token, #tab-attack .steps li { transition:none; }
+}
+
+/* Security-console surfaces and navigation */
+:root {
+  --bg:#eef4f3; --panel:#ffffff; --panel-2:#f5f9f8; --panel-3:#e1ecea;
+  --text:#102c32; --muted:#465f64; --border:#bdcecc;
+  --accent:#00675d; --accent-2:#006f66; --button-bg:#006357; --button-ink:white;
+  --header:#fafffdf5; --grid-ink:#356e7010;
+  --device:#135c65; --port:#008372; --mono:Consolas,"Liberation Mono",monospace;
+}
+:root[data-theme="dark"] {
+  --bg:#081315; --panel:#101e22; --panel-2:#14262a; --panel-3:#1c3439;
+  --text:#edf7f4; --muted:#a6bdbb; --border:#30494c;
+  --accent:#65edc2; --accent-2:#76dadb; --button-bg:#67edc1; --button-ink:#062a23;
+  --header:#0a181bf5; --grid-ink:#82dbca0b;
+  --device:#90e7db; --device-fill:#132e32; --cable:#9dbab9; --port:#67edc1;
+}
+body {
+  background-image:linear-gradient(var(--grid-ink) 1px,transparent 1px),linear-gradient(90deg,var(--grid-ink) 1px,transparent 1px);
+  background-size:40px 40px; background-color:var(--bg);
+}
+.primary { color:var(--button-ink); }
+.logo { background:#075347; border:1px solid #3da98e; border-radius:8px; }
+.brand, .welcome, .workspace-heading h1, #login h1 { letter-spacing:-.045em; }
+.brand { font-size:22px; }
+header { box-shadow:0 3px 18px var(--shadow); }
+.theme-control, .dlabel, .badge, .attack-readout, .project-plus, table.t th { font-family:var(--mono); }
+button:focus-visible, a:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+button, .card input, select, textarea { border-radius:6px; }
+.panel, .app-dialog, .prod, .hw-host { border-radius:9px; }
+.panel { box-shadow:0 4px 16px var(--shadow); }
+table.t th { background:var(--panel-2); }
+.workspace-heading { border-inline-start:3px solid var(--accent); padding-inline-start:14px; }
+nav.tabs { border:1px solid var(--border); border-radius:8px; padding:5px; background:var(--panel); gap:3px; }
+nav.tabs button { border-radius:4px; padding:9px 11px; }
+nav.tabs button:hover { background:var(--panel-2); color:var(--text); }
+nav.tabs button.active { color:var(--accent); background:var(--panel-3); }
+.project-card { border-radius:8px; min-height:156px; }
+.project-tile .project-card::before {
+  content:""; width:26px; height:17px; border:1.5px solid var(--accent);
+  border-radius:2px; box-shadow:3px -3px 0 -1px var(--panel),3px -3px var(--accent); margin-bottom:8px;
+}
+.welcome { margin:14px 0 32px; }
+#login { min-height:100svh; }
+.login-shell { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); width:min(900px,100%); border:1px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 24px 80px var(--shadow); background:var(--panel); }
+.login-shell .card { align-self:center; max-width:none; border:0; border-radius:0; box-shadow:none; padding:clamp(24px,4vw,48px); }
+.login-shell .card h2 { margin:0 0 18px; font-size:22px; letter-spacing:-.035em; }
+.login-brand { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; min-height:410px; padding:36px; color:#e3fff6; background:#093233; }
+.login-brand::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(0deg,#072a2c 2%,transparent 65%),repeating-linear-gradient(0deg,transparent 0 27px,#73e8c510 27px 28px),repeating-linear-gradient(90deg,transparent 0 27px,#73e8c510 27px 28px); }
+.login-brand h1 { font-size:clamp(38px,5vw,62px); line-height:1.05; }
+.login-brand p { font:14px var(--mono); color:#afe4d6; margin:8px 0 0; }
+.scope-art { position:absolute; width:290px; aspect-ratio:1; top:-39px; right:-24px; border-radius:50%; z-index:-1;
+  background:radial-gradient(circle at 63% 33%,#afffe0 0 3px,transparent 4px),radial-gradient(circle at 37% 62%,#7fedc8 0 3px,transparent 4px),radial-gradient(circle at 78% 61%,#7fedc8 0 2px,transparent 3px),
+  repeating-radial-gradient(circle,transparent 0 26px,#74e8c947 27px,transparent 28px),conic-gradient(from 32deg,transparent 64%,#50d3ad32 99.7%,#8ef7d4 100%); }
+.scope-art::after { content:""; position:absolute; inset:0; border-radius:50%; background:linear-gradient(transparent 49.8%,#79e5cb40 50%,transparent 50.2%),linear-gradient(90deg,transparent 49.8%,#79e5cb40 50%,transparent 50.2%); }
+@media(max-width:660px) {
+  .login-shell { max-width:420px; grid-template-columns:1fr; }
+  .login-brand { min-height:135px; padding:22px 24px; }
+  .scope-art { width:174px; top:-45px; }
+  .login-brand h1 { font-size:36px; }
+  .login-shell .card { padding:22px 24px; }
+  nav.tabs { flex-wrap:nowrap; overflow-x:auto; }
+  nav.tabs button { flex:none; }
+}

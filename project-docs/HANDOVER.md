@@ -1,6 +1,6 @@
 # SecSim: Handover for the next model or session
 
-_Last updated: 2026-11-27, Step 4 (slide-style block diagram, cabled deployment). Read this, then `PROJECT_STATUS.md`._
+_Last updated: 2026-11-27, project exports and attack replay. Read this, then `PROJECT_STATUS.md`._
 
 ## Purpose and owner preferences
 SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
@@ -23,7 +23,8 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 | `css/styles.css` | Light and dark theme tokens, outcome colors, and the deployment topology palette. |
 | `js/model.js` | **Pure logic, no DOM.** `selectedComps`, `laneControls`, `evaluate` (attack), `compare` (verdict text), `hardwareCheck`, `blockModel` (delegates to `logicalModel` when `customer.logical` has blocks), `logicalModel`, `deployModel` (graph: items with `parent` links), `netParams`, `trafficAnalysis` (paths, hairpins, metrics, bypasses, pinning). UMD: `window.SecSimModel` or `module.exports`. |
 | `js/diagrams.js` | `SecSimDiagrams.render(container, model, {uid})` renders SVG block diagrams or icon-based deployment topologies and returns a controller with `where`, `moveTo`, `mark`, `markZone` and `reset` for animation. |
-| `js/app.js` | Login, state (`secsim_state_v1`), appearance preference (`secsim_theme`), seven tab renderers (including `renderPaths`), and the attack and path animation timelines. |
+| `js/report.js` | Builds paginated reports from a snapshot of the active project, using the model and SVG renderers. `js/vendor/` contains pinned jsPDF 4.2.0 and PptxGenJS 4.0.1 bundles and licenses for offline downloads. |
+| `js/app.js` | Login, state (`secsim_state_v1`), appearance preference (`secsim_theme`), eight tab renderers (including `renderExport`), and the attack and path animation timelines. |
 | `data/catalog.json` | **Source of truth** for products, components, hardware, ports, capabilities, sources, generic categories and scenarios. |
 | `data/examples.json` | Three fictional example companies (`onprem`, `hybrid`, `cloud`). |
 | `data/bundle.js` | GENERATED from the two JSON files; never edit by hand. |
@@ -74,7 +75,8 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Project navigation:** Login opens the project picker. The example cards and the dashed **New project** card open Customer requirements. **Projects** returns to the picker. The modelling notice closes the signed-in page.
 - **Persistence:** Per-project state is stored in browser localStorage under `secsim_projects_v1`. If that key is absent, the picker loads the previous single workspace from `secsim_state_v1`. Edits autosave, and **Save project** writes the same state and reports success or failure.
 - **Diagrams:** The default comparison is side by side. At viewport widths of 1100px or less the lanes stack. Each project can also select stacked layout explicitly.
-- **Complete:** Step 4 adds a slide-style block diagram (`renderLogical`), a cabled deployment topology (`renderGraph`), example 4 (`channels`, from the owner's slide) and Customer-tab editors for layout and cabling. Earlier: Phase 1 research, browser prototype, Step 2 appearance and deployment topology, and Step 3 traffic paths. Step 3 covers hairpins; hops, latency and TLS inspection points; the bypass matrix; certificate pinning; and path animation. Tests assert the hairpin outcomes for all three examples. Light is the default. The same deployment renderer serves Diagrams and Attack. A component's animation target resolves to the device it runs on.
+- **Report and replay checks:** Open an example, play and reset a scenario, then open **7. Export project** and download both files. Check all four diagrams, both lanes for every scenario, traffic assumptions and the source directory. Repeat with a blank project. PDFs contain raster pages, while PowerPoint uses native text and embedded diagram images.
+- **Complete:** Step 4 adds a slide-style block diagram (`renderLogical`), a cabled deployment topology (`renderGraph`), example 4 (`channels`, from the owner's slide) and Customer-tab editors for layout and cabling. Earlier: Phase 1 research, browser prototype, Step 2 appearance and deployment topology, and Step 3 traffic paths. Step 3 covers hairpins; hops, latency and TLS inspection points; the bypass matrix; certificate pinning; and path animation. Tests assert the hairpin outcomes for all three examples. The updated security-console theme defaults to dark and honors saved appearance preferences. The same deployment renderer serves Diagrams and Attack. A component's animation target resolves to the device it runs on.
 - **Half-done:** none.
 - **Very next step:** Wait for the owner's next specifications. If asked to continue without them, close the verification gaps listed in `PROJECT_STATUS.md` → Findings, starting with:
   1. the Panorama per-mode table;

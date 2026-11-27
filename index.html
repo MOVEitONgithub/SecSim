@@ -10,12 +10,17 @@
 
 <section id="login">
   <label class="theme-control login-theme">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option></select></label>
-  <form class="card" id="loginForm" autocomplete="off">
+  <div class="login-shell">
+    <div class="login-brand">
+      <div class="scope-art" aria-hidden="true"></div>
+      <h1 data-app-name>SecSim</h1>
+      <p>Security architecture simulator</p>
+    </div>
+    <form class="card" id="loginForm" autocomplete="off">
     <div class="logo" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
     </div>
-    <h1 data-app-name>SecSim</h1>
-    <p class="sub">Sign in to continue</p>
+    <h2>Sign in</h2>
 
     <label for="user">Username</label>
     <input id="user" name="user" autocomplete="off" autofocus>
@@ -25,7 +30,8 @@
 
     <button class="primary" type="submit">Sign in</button>
     <div class="error" id="err" role="alert"></div>
-  </form>
+    </form>
+  </div>
 </section>
 
 <section id="app" class="hidden">
@@ -71,6 +77,7 @@
         <button data-tab="hardware">4. Hardware check</button>
         <button data-tab="attack">5. Attack simulation</button>
         <button data-tab="paths">6. Traffic paths</button>
+        <button data-tab="export">7. Export project</button>
         <button data-tab="sources">Sources &amp; catalog</button>
       </nav>
 
@@ -80,6 +87,13 @@
       <section id="tab-hardware" class="tab hidden"></section>
       <section id="tab-attack" class="tab hidden"></section>
       <section id="tab-paths" class="tab hidden"></section>
+      <section id="tab-export" class="tab hidden">
+        <div class="panel"><h2>Export project</h2>
+          <p>Download the project requirements, inventory, proposal, architecture diagrams, hardware checks, attack outcomes, traffic paths and sources.</p>
+          <div class="row"><button class="primary" data-format="pdf">Download PDF</button><button class="ghost" data-format="pptx">Download PowerPoint (.pptx)</button></div>
+          <p role="status" id="exportStatus"></p>
+        </div>
+      </section>
       <section id="tab-sources" class="tab hidden"></section>
     </section>
   </main>
@@ -102,6 +116,9 @@
 <script src="data/bundle.js"></script>
 <script src="js/model.js"></script>
 <script src="js/diagrams.js"></script>
+<script src="js/vendor/jspdf.umd.min.js"></script>
+<script src="js/vendor/pptxgen.bundle.js"></script>
+<script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

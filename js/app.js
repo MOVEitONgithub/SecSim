@@ -17,7 +17,7 @@
   }
   var savedTheme;
   try { savedTheme = localStorage.getItem("secsim_theme"); } catch (_) {}
-  setTheme(savedTheme === "dark" ? "dark" : "light");
+  setTheme(savedTheme === "light" ? "light" : "dark");
   document.querySelectorAll("[data-theme-select]").forEach(function (select) {
     select.addEventListener("change", function () {
       setTheme(select.value);
@@ -234,12 +234,31 @@
   }
   function render(t) {
     updateProjectHeading();
-    ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, paths: renderPaths, sources: renderSources })[t]();
+    ({ customer: renderCustomer, products: renderProducts, diagrams: renderDiagrams, hardware: renderHardware, attack: renderAttack, paths: renderPaths, export: renderExport, sources: renderSources })[t]();
   }
 
   // ---------------- 1. Customer ----------------
   var ZONES_SRV = ["dmz", "internal", "cloud"], ZONES_NET = ["perimeter", "dmz", "internal", "cloud"], NET_TYPES = ["router", "firewall", "switch"];
   function opts(list, v, labels) { return list.map(function (o) { return '<option value="' + esc(o) + '"' + (o === v ? " selected" : "") + ">" + esc(labels ? labels[o] : o) + "</option>"; }).join(""); }
+  function renderExport() {
+    var panel = $("tab-export"), buttons = panel.querySelectorAll("[data-format]");
+    $("exportStatus").textContent = "";
+    panel.onclick = async function (event) {
+      var button = event.target.closest("[data-format]");
+      if (!button || button.disabled) return;
+      buttons.forEach(function (b) { b.disabled = true; });
+      var project = state;
+      $("exportStatus").textContent = "Preparing your project report…";
+      try {
+        await window.SecSimReport.download(button.dataset.format, JSON.parse(JSON.stringify(project)), CAT);
+        if (project === state) $("exportStatus").textContent = "Download ready.";
+      } catch (error) {
+        if (project === state) $("exportStatus").textContent = "Export failed. " + error.message;
+      } finally {
+        buttons.forEach(function (b) { b.disabled = false; });
+      }
+    };
+  }
   function renderCustomer() {
     var c = state.customer;
     var catLabels = {}; Object.keys(CAT.genericControls).forEach(function (k) { if (k[0] !== "_") catLabels[k] = CAT.genericControls[k].label; });
@@ -524,11 +543,11 @@
   }
   function renderAttack() {
     var scs = CAT.scenarios, cur = anim.scenario || scs[0].id;
-    $("tab-attack").innerHTML = '<div class="panel"><h3>Attack test cases</h3><p class="hint">Pick a scenario and press Play. The red token walks the attack path on both the block and deployment diagrams, in both lanes. Each step shows which control acted and its verification badge. These are <b>models built from documentation, not measurements</b>.</p>' +
+    $("tab-attack").innerHTML = '<div class="panel"><h3>Attack test cases</h3><p class="hint">Pick a scenario and press Play. A pulsing signal traces the attack path on both the block and deployment diagrams, in both lanes. Each step shows which control acted and its verification badge. These are <b>models built from documentation, not measurements</b>.</p>' +
       '<div class="scen">' + scs.map(function (s) { return '<button data-scen="' + s.id + '"' + (s.id === cur ? ' class="active"' : "") + ">" + esc(s.name) + "</button>"; }).join("") + "</div>" +
       '<p class="hint" id="scenSummary" style="margin-top:10px"></p><div class="row"><button class="primary" id="play">▶ Play</button><button class="ghost" id="resetAnim">Reset</button>' +
       '<label class="row" style="gap:6px"><input type="checkbox" id="incUnv"' + (state.includeUnverified ? " checked" : "") + '> Also count capabilities marked UNVERIFIED (off by default, the conservative option)</label></div>' + '<div style="margin-top:10px">' + legend() + "</div>" + layoutToggle() + "</div>" +
-      '<div class="' + lanesClass("attack") + '">' + laneHtml("current", '<ol class="steps" id="current-steps"></ol><div id="current-verdict"></div>') + laneHtml("proposed", '<ol class="steps" id="proposed-steps"></ol><div id="proposed-verdict"></div>') + "</div>";
+      '<div class="attack-monitor" id="attackMonitor" aria-live="polite"></div><div class="' + lanesClass("attack") + '">' + laneHtml("current", '<ol class="steps" id="current-steps"></ol><div id="current-verdict"></div>') + laneHtml("proposed", '<ol class="steps" id="proposed-steps"></ol><div id="proposed-verdict"></div>') + "</div>";
     anim.scenario = cur;
     prepare(false);
     bindLayout("attack");
@@ -550,6 +569,16 @@
       $(lane + "-steps").innerHTML = ev[lane].results.map(stepHtml).join("");
       $(lane + "-verdict").innerHTML = "";
     });
+    function stage(index) {
+      $("attackMonitor").innerHTML = '<div class="attack-progress" aria-hidden="true">' + sc.steps.map(function (_, i) {
+        return '<i class="' + (i <= index ? "lit" : "") + '"></i>';
+      }).join("") + '</div><strong>' + (index < 0 ? "Ready to replay" : "Step " + (index + 1) + " / " + sc.steps.length + " · " + esc(sc.steps[index].label)) + '</strong>' +
+        (index < 0 ? "" : ["current", "proposed"].map(function (lane) {
+          var result = ev[lane].results[index];
+          return '<span class="attack-readout ' + result.outcome + '">' + lane + ' · ' + outcomeLabel(result.outcome) + '</span>';
+        }).join(""));
+    }
+    stage(-1);
     function showVerdicts() {
       ["current", "proposed"].forEach(function (lane) {
         var v = ev[lane].verdict;
@@ -564,11 +593,15 @@
     ["current", "proposed"].forEach(function (lane) { ["block", "deploy"].forEach(function (k) { ctl[lane][k].moveTo(ctl[lane][k].where(startZone)); }); });
     sc.steps.forEach(function (step, i) {
       anim.timers.push(setTimeout(function () {
+        stage(i);
         ["current", "proposed"].forEach(function (lane) {
           var r = ev[lane].results[i], id = r.provider ? r.provider.nodeId : null;
           ["block", "deploy"].forEach(function (k) {
             var c = ctl[lane][k];
-            if (r.outcome !== "not-reached") c.moveTo(c.where(id, step.zone));
+            if (r.outcome !== "not-reached") {
+              c.el.dataset.outcome = r.outcome;
+              c.moveTo(c.where(id, step.zone));
+            }
             anim.timers.push(setTimeout(function () {
               if (id) c.mark(id, r.outcome); else if (r.outcome === "missed") c.markZone(step.zone in { perimeter: 1, endpoint: 1, internal: 1, cloud: 1, dmz: 1 } ? step.zone : "perimeter", "missed");
             }, 750));

@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (Step 4: slide-style block diagrams and cabled deployment topology)_
+_Last updated: 2026-11-27 (project reports and attack replay)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -11,6 +11,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Step 2 (Appearance and deployment topology): **done.**
 - Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
 - Step 4 (Block diagram laid out like the owner's three-channel slide, deployment diagram showing real cabling, slide added as example 4): **done.**
+- Tab 7 downloads the active project as a PDF or PowerPoint presentation. The attack replay includes a live two-lane readout and honours reduced-motion preferences.
 - Further simulator specifications are pending.
 
 ## Done
@@ -21,7 +22,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Catalog: 13 products, 31 components, 46 sources. Product facts: 72 VERIFIED, 27 PARTIAL, 8 UNVERIFIED. Step 4 added Palo Alto Prisma AIRS (AI Runtime Security) and the OWASP API1 BOLA source. The new `network` section adds sourced facts on hairpins, decryption, pinning and bypasses (see Findings).
 - Prototype: login, welcome screen, 3 fictional example companies (on-prem, hybrid, cloud), customer form, product picker, block and deployment diagrams, hardware check, 5 animated attack scenarios, sources page.
 - Tooling: data validator/bundler, model tests (fairness assertions), headless-browser smoke test.
-- Light and dark palettes across the login page and all tabs. Light is the default, and the choice is stored in the browser.
+- Light and dark palettes across the login page and all tabs. The security-console theme defaults to dark and remembers the selected appearance in the browser.
 - **Block diagram, channel layout (Step 4):**
   - Drawn like the owner's slide: zone columns (for example External, DMZ, Internal network, Data and identity) and one row per channel (chatbot, API, email).
   - Arrows run between the actually connected blocks, including cross-row flows such as "API services → Customer data". Assumed gaps appear in red under the block, and a caption sits underneath.
@@ -126,7 +127,7 @@ The full live list is on the app's **Sources & catalog** tab.
 - Diagrams are auto-laid out. Long device names are shortened on the canvas and available in device details. Deployment links represent logical zone flow. The customer form does not capture port-level cabling or per-device placement for generic current tools.
 - Vendor docs change; facts carry access dates and need periodic re-checks.
 - `help.forcepoint.com/dlp/10.4.0/` returned 403 to automated fetches part-way through; some pages were read earlier in the session.
-- Projects are stored in the browser's localStorage; there is no import/export yet.
+- Editable projects are stored in localStorage. The PDF and PowerPoint downloads are presentation snapshots. JSON project backup and restore remain on the roadmap.
 - The traffic-path model is simplified:
   - one HQ site, no branches;
   - the Internet counts as one hop;
@@ -138,6 +139,7 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-11-27:** Added offline project reports in tab 7 and an outcome-coloured attack replay with per-step progress.
 - **2026-11-27:** Step 4:
   - New slide-style block-diagram renderer (`renderLogical`) and channel-layout model (`logicalModel`) with gap resolution.
   - The deployment diagram was rewritten as a cabled topology (`renderGraph`), with uplink, switch and host fields.

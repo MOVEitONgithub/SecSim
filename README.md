@@ -55,7 +55,7 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
 ## Current features (what works today)
 
 - **Projects:** The welcome page opens after sign-in. Open an example or choose **New project** to start blank. Use **Projects** in the header to switch. Each project autosaves in the browser, and **Save project** shows whether the save succeeded. Use the trash button on a card to delete it after confirming in the themed dialog.
-- **Appearance:** Light is the default. The Appearance selector on the login page and in the app header switches to Dark and remembers your choice in the browser.
+- **Appearance:** The security-console theme opens in dark mode with mint accents, a grid backdrop and a radar-inspired sign-in screen. Switch to Light from the login page or app header. Your browser remembers the choice.
 - **Example project cards**, all fictional:
   1. *Fully on-premises* manufacturer: Palo Alto NGFW + Panorama, Forcepoint DLP, Cortex XDR. One host is deliberately undersized, so the hardware check shows a warning.
   2. *Hybrid* logistics firm: Prisma Access (with ZTNA, the VPN is retired), Palo Alto SaaS Security, Forcepoint DLP, CrowdStrike Falcon and Identity Protection. Its existing EDR already stops ransomware, and the tool says so.
@@ -67,19 +67,20 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
   - **Block diagram:** drawn like a slide, with zone columns, one row per channel, arrows between the actually connected blocks, and assumed gaps in red. The proposed lane marks each gap "✓ Closed" (with the product and its verification status) or "✗ Still open". Edit the layout in the Customer tab.
   - **Deployment diagram:** the physical topology with real cabling (Internet → router → firewall → switches → servers and endpoints), and what runs on each host. Recorded links are solid, inferred defaults are dotted, and Internet, logical or planned links are dashed. Set *Uplink*, *Plugs into* and *Runs on* in the Customer tab. Hover, focus or tap a device for details.
 - **4. Hardware check:** assign each customer-hosted component to a host or to "new host". Requirements on one host are summed and compared to the documented minimum and recommended sizes. OS/hypervisor support and documented co-location rules are checked too. You get "All documented prerequisites fit" when they do, and "Unverified" where vendors publish no figure. Endpoint-agent prerequisites are listed separately.
-- **5. Attack simulation:** five scenarios animated on all four diagrams, with per-step outcome, acting control, verification badge and a plain-language verdict for each lane.
+- **5. Attack simulation:** five scenarios animated on all four diagrams, with a pulsing signal, segmented progress indicator, live lane outcomes, reduced-motion support, per-step outcome, acting control, verification badge and a plain-language verdict for each lane.
 - **6. Traffic paths:** for typical flows (office or remote user → SaaS, datacentre app, cloud app), SecSim builds the path in both lanes and shows:
   - **Hairpins:** where traffic goes to an intermediate site (usually HQ) and back out. Full-tunnel VPN, service-connection backhaul and SmartEdge proxying of private networks are all detected.
   - **Three measures per flow:** **hops**, **latency** (≈ ms, from editable assumptions) and **TLS inspection points** (how many devices decrypt the traffic).
   - **What bypasses what:** for example split tunnels, decryption exclusions, Microsoft 365 bypass, GlobalProtect internal host detection, ZTNA connectors, SmartEdge bypass lists and unmanaged devices.
   - **Certificate pinning:** which client enforces pinning, and at which inspection point on its path a decryption exclusion is needed.
   - A ▶ button animates any flow on the block and deployment diagrams. Paths and latency are a **MODEL**: latency inputs are illustrative defaults, so replace them with measured RTTs.
+- **7. Export project:** download a PDF or PowerPoint (`.pptx`) for the open project. Both include requirements, inventory, selected products, current and proposed diagrams, sizing, all five scenario comparisons, traffic analysis and sources. PowerPoint text is editable. The diagrams and replay outcomes are static in both formats. Downloads work offline when opening `index.html` directly.
 - **Sources & catalog:** verification counts, every non-verified fact with what is missing, the assumed generic categories, and all sources with access dates.
 
 ## Roadmap (planned, not built)
 
 - Close the open verification gaps (see `project-docs/PROJECT_STATUS.md`).
-- Drag-and-drop diagram editing and export to PNG/PDF.
+- Drag-and-drop diagram editing and standalone PNG diagram downloads.
 - More scenarios and more products modelled in depth.
 - Saving and loading customer files (JSON import/export).
 - Further specifications from the project owner before the full simulation is built.
@@ -98,6 +99,7 @@ Requires Node.js 18+ for the tools only; the app itself needs nothing but a brow
 ## Project files
 
 - `index.html`, `css/styles.css`, `js/app.js`: UI
+- `js/report.js`, `js/vendor/`: project report layout and locally bundled PDF and PowerPoint writers with licenses
 - `js/model.js`: pure logic (attack evaluation, hardware check, diagram models)
 - `js/diagrams.js`: SVG renderer and animation
 - `data/`: catalog, examples, generated bundle
