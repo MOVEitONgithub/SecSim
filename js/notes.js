@@ -24,18 +24,19 @@
   // ---------- Cards (same format as project cards, with a book icon) ----------
   var BOOK = '<svg class="card-icon" viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">' +
     '<path d="M16 5c-3-2-7-2.5-12-2v17c5-.5 9 0 12 2 3-2 7-2.5 12-2V3c-5-.5-9 0-12 2z"/><path d="M16 5v17"/></svg>';
+  // Returns [{t: creation time, html}] so the page can order notes and projects together.
   function cards(projectList) {
     var names = {};
     (projectList || host().projects()).forEach(function (p) { names[p.id] = p.name; });
     return all().map(function (n) {
       var sub = "Note" + (n.project && names[n.project] ? " · " + names[n.project] : "");
-      return '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
-        "<strong>" + esc(n.title || "Untitled note") + "</strong><span>" + esc(sub) + "</span></button>" +
+      return { t: n.created || n.updated || new Date(0).toISOString(), html: '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
+        "<strong>" + esc(n.title || "Untitled note") + "</strong><span>" + esc(sub) + "</span>" + host().byLine(n.createdBy || (n.sample ? "SecSim (sample)" : host().user()), n.created || n.updated) + "</button>" +
         '<button class="ghost project-delete" type="button" data-note-delete="' + esc(n.id) + '" aria-label="Delete note ' + esc(n.title) + '">' +
-        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';
+        '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>' };
     });
   }
-  function host() { return window.SecSimNotesHost || { refresh: function () {}, projects: function () { return []; }, openProject: function () {} }; }
+  function host() { return window.SecSimNotesHost || { byLine: function () { return ""; }, user: function () { return ""; }, refresh: function () {}, projects: function () { return []; }, openProject: function () {} }; }
   function render() { host().refresh(); }
 
   // ---------- Editor dialog ----------
@@ -80,9 +81,12 @@
     if (!title) return fail("Please give the note a title.");
     var saved = load(), base = editing ? byId(editing) : null;
     var id = editing || "note-" + Date.now().toString(36);
+    var now = new Date().toISOString();
     var note = { id: id, title: title, body: $("noteBody").value, project: $("noteProject").value || null,
       tags: $("noteTags").value.split(",").map(function (t) { return t.trim(); }).filter(Boolean),
-      sources: base && base.sources ? base.sources : [], updated: new Date().toISOString() };
+      sources: base && base.sources ? base.sources : [], updated: now,
+      // Creation time and author never change when a note is edited.
+      created: base && base.created ? base.created : now, createdBy: base && base.createdBy ? base.createdBy : host().user() };
     saved[id] = note;
     try { store(saved); } catch (_) { return fail("Could not save the note in this browser."); }
     dlg.close(); render();

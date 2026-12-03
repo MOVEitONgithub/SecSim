@@ -43,8 +43,10 @@ check(await js(`getComputedStyle(document.querySelector('.create-row')).justifyC
 check(await js(`(() => { const r = document.querySelector('.create-row .project-card').getBoundingClientRect(); return r.width >= 180 && r.width <= 260; })()`), "create buttons are medium-sized");
 check(await js(`document.querySelectorAll('.project-grid').length === 1`), "projects and notes share one grid");
 check((await count('.project-grid [data-project]')) === 13 && (await count('.project-grid [data-note]')) === 8, "13 project cards and 8 note cards");
-check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')]; return t.slice(-8).every(x => x.classList.contains('note-tile')); })()`), "note cards follow the project cards");
-check(await js(`[...document.querySelectorAll('.project-grid .project-card')].every(c => c.querySelectorAll('svg.card-icon').length === 1 && getComputedStyle(c, '::before').content === 'none')`), "every card has exactly one icon (no stray folder behind the book)");
+check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')]; const first = t.findIndex(x => x.classList.contains('note-tile')); const lastProject = t.map(x => x.classList.contains('note-tile')).lastIndexOf(false); return first >= 0 && first < lastProject; })()`), "notes and projects are mixed (not grouped): a note appears before the last project");
+check(await js(`(() => { const D = window.SECSIM_DATA; const when = {}; D.examples.examples.forEach(e => when[e.id] = e.created); D.notes.notes.forEach(n => when[n.id] = n.created);
+  const ids = [...document.querySelectorAll('.project-grid [data-project], .project-grid [data-note]')].map(b => b.dataset.project || b.dataset.note); const ts = ids.map(i => Date.parse(when[i])); return ts.every((t, i) => i === 0 || ts[i - 1] <= t); })()`), "cards are in creation order, oldest first");
+check(await js(`[...document.querySelectorAll('.project-grid .card-by')].every(b => b.textContent.startsWith('By SecSim (sample)'))`), "bundled items show 'By SecSim (sample)'");
 check(await js(`[...document.querySelectorAll('.project-tile')].every(t => t.classList.contains('note-tile') ? !!t.querySelector('svg.card-icon path[d^="M16 5"]') && !t.querySelector('svg.card-icon rect') : !!t.querySelector('svg.card-icon rect') && !t.querySelector('svg.card-icon path[d^="M16 5"]'))`), "projects show a folder, notes show a book")
 check(await js(`(document.querySelector('[data-project="easy-dental"]').title || '').startsWith('Learning goal')`), "learning goal kept as a hover tooltip");
 
@@ -54,13 +56,21 @@ check(await js(`document.querySelector('.note-dialog').open`), "New note opens t
 await js(`document.getElementById('noteTitle').value='My test note'; document.getElementById('noteBody').value='Line one Line two'; document.getElementById('noteTags').value='test, demo';
   document.getElementById('noteProject').value='medium-law'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
 check((await count('[data-note]')) === 9, "saving adds the note card");
-check(await js(`document.querySelector('.note-tile').textContent.includes('My test note') && document.querySelector('.note-tile').textContent.includes('Note · Medium 1')`), "newest note first, subtitle shows its linked project");
+check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.textContent.includes('My test note') && l.textContent.includes('Note · Medium 1'); })()`), "a new note is created last (oldest first), subtitle shows its linked project");
+check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.querySelector('.card-by').textContent.startsWith('By ' + window.APP_CONFIG.USER_NAME); })()`), "the new note shows who created it");
 
 // Edit a sample note.
 await js(`document.querySelector('[data-note="note-badges"]').click(); true`); await sleep(200);
 await js(`document.getElementById('noteBody').value += ' My addition.'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
 check(await js(`(JSON.parse(localStorage.getItem('secsim_notes_v1'))['note-badges'] || {}).body.includes('My addition.')`), "editing a sample note saves the edit");
 
+// Projects: a new project is also created last, with its creator.
+await js(`document.querySelector('[data-project="new"]').click(); true`); await sleep(300);
+await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
+check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.querySelector('[data-project^="custom-"]') && l.querySelector('.card-by').textContent.startsWith('By ' + window.APP_CONFIG.USER_NAME); })()`), "a new project is created last and shows its creator");
+await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);
+await js(`document.getElementById('noteTitle').value='Second note'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
+check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')].map(x => x.textContent); const a = t.findIndex(x => x.includes('My test note')), b = t.findIndex(x => x.includes('Second note')); return a < b && b === t.length - 1; })()`), "first created shows first, second created shows second");
 // Delete: cancel first, then confirm.
 await js(`document.querySelector('[data-note-delete="note-meeting"]').click(); true`); await sleep(150);
 await js(`document.getElementById('noteDelNo').click(); true`); await sleep(150);
@@ -72,12 +82,44 @@ check((await count('[data-note="note-meeting"]')) === 0, "Confirm deletes the no
 // Persistence across a reload.
 await send("Page.reload"); await sleep(900);
 await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
-check((await count('[data-note]')) === 8 && (await count('[data-note="note-meeting"]')) === 0, "notes persist after reload (1 added, 1 deleted)");
+check((await count('[data-note]')) === 9 && (await count('[data-note="note-meeting"]')) === 0 && (await count('[data-project^="custom-"]')) === 1, "notes and the new project persist after reload (2 notes added, 1 deleted)");
 if (shotPath) {
   const m = await send("Page.getLayoutMetrics");
   const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(Math.ceil(m.result.cssContentSize.height), 6000), scale: 1 } });
   writeFileSync(shotPath, Buffer.from(r.result.data, "base64"));
 }
+// Project details: owner and created-on can be edited by hand; the card and the order follow.
+await js(`document.querySelector('[data-project="easy-cafe"]').click(); true`); await sleep(300);
+check(await js(`document.querySelector('input[data-meta="createdBy"]').value === 'SecSim (sample)' && document.querySelector('input[data-meta="createdAt"]').value === '2026-12-03'`), "project details show the owner and created-on date");
+await js(`(() => { const o = document.querySelector('input[data-meta="createdBy"]'), d = document.querySelector('input[data-meta="createdAt"]');
+  o.value = 'Test Owner'; o.dispatchEvent(new Event('change', { bubbles: true })); d.value = '2020-01-15'; d.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(200);
+await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); return !!first.querySelector('[data-project="easy-cafe"]') && first.querySelector('.card-by').textContent.includes('Test Owner') && first.querySelector('.card-by').textContent.includes('2020'); })()`), "edited owner and date show on the card, and the card moves to its new place in the order");
+await js(`document.querySelector('[data-project="easy-cafe"]').click(); true`); await sleep(300);
+await js(`(() => { const o = document.querySelector('input[data-meta="createdBy"]'); o.value = ''; o.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(150);
+check(await js(`document.querySelector('input[data-meta="createdBy"]').value === window.APP_CONFIG.USER_NAME`), "clearing the owner falls back to your name");
+await send("Page.reload"); await sleep(900);
+await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
+check(await js(`document.querySelector('.project-grid .project-tile .card-by').textContent.includes('2020')`), "the edited date persists after a reload");
+// Clear date: a pop-up asks first; Cancel keeps it; Confirm hides it on the card without moving the card.
+await js(`document.querySelector('[data-project="easy-cafe"]').click(); true`); await sleep(300);
+await js(`document.querySelector('[data-clear-date]').click(); true`); await sleep(200);
+check(await js(`document.getElementById('clearDateDialog').open`), "Clear date opens a confirmation pop-up first");
+await js(`document.getElementById('clearDateNo').click(); true`); await sleep(150);
+check(await js(`!document.getElementById('clearDateDialog').open && document.querySelector('input[data-meta="createdAt"]').value === '2020-01-15'`), "Cancel keeps the date");
+await js(`document.querySelector('[data-clear-date]').click(); true`); await sleep(200);
+await js(`document.getElementById('clearDateYes').click(); true`); await sleep(250);
+check(await js(`document.querySelector('input[data-meta="createdAt"]').value === '' && document.querySelector('[data-clear-date]').disabled`), "Confirm empties the date field and disables the button");
+await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); const by = first.querySelector('.card-by').textContent; return !!first.querySelector('[data-project="easy-cafe"]') && by.startsWith('By ') && !/\d{4}/.test(by); })()`), "the card shows only the owner (no date) and keeps its place");
+await send("Page.reload"); await sleep(900);
+await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); return !!first.querySelector('[data-project="easy-cafe"]') && !/\d{4}/.test(first.querySelector('.card-by').textContent); })()`), "the cleared date stays cleared after a reload, even for a bundled project");
+await js(`document.querySelector('[data-project="easy-cafe"]').click(); true`); await sleep(300);
+await js(`(() => { const d = document.querySelector('input[data-meta="createdAt"]'); d.value = '2021-03-09'; d.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(250);
+check(await js(`document.querySelector('input[data-meta="createdAt"]').value === '2021-03-09' && !document.querySelector('[data-clear-date]').disabled`), "picking a date again brings it back");
+await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
+
 // The editor's Open project button opens the linked project.
 await js(`document.querySelector('[data-note="note-law-hardware"]').click(); true`); await sleep(200);
 await js(`document.getElementById('noteOpenProject').click(); true`); await sleep(400);

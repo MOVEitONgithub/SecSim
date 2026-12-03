@@ -119,6 +119,13 @@ for (const n of notes.notes) {
   if (n.project && !exIds.has(n.project)) errors.push(`note ${n.id}: unknown project ${n.project}`);
 }
 for (const e of examples.examples) if (!["easy", "medium", "hard", "complex", "case"].includes(e.level || "case")) errors.push(`example ${e.id}: bad level ${e.level}`);
+for (const [kind, list] of [["example", examples.examples], ["note", notes.notes]]) {
+  for (const x of list) {
+    if (!x.created || Number.isNaN(Date.parse(x.created))) errors.push(`${kind} ${x.id}: needs an ISO "created" time (it sets the card order)`);
+    if (!x.createdBy) errors.push(`${kind} ${x.id}: needs "createdBy"`);
+    if (Date.parse(x.created) > Date.now()) errors.push(`${kind} ${x.id}: "created" is in the future; new items would sort before it`);
+  }
+}
 
 if (errors.length) {
   console.error("Validation FAILED:\n - " + errors.join("\n - "));

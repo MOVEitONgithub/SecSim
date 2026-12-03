@@ -62,6 +62,7 @@
   function stateFromExample(ex) {
     return {
       exampleId: ex.id,
+      createdAt: ex.created, createdBy: ex.createdBy,
       customer: {
         projectName: defaultProjectName(ex),
         company: ex.company,
@@ -131,6 +132,13 @@
     projects = loadProjects();
     $("projectsButton").addEventListener("click", showProjects);
     $("saveProject").addEventListener("click", save);
+    $("clearDateYes").addEventListener("click", function () {
+      // Clearing hides the date. The old value is kept only as a hidden sort key so the card keeps its place.
+      if (state && state.createdAt) { state.sortAt = state.createdAt; state.createdAt = ""; save(); }
+      $("clearDateDialog").close();
+      renderCustomer();
+    });
+    $("clearDateNo").addEventListener("click", function () { $("clearDateDialog").close(); });
     var dialog = $("deleteProjectDialog");
     $("confirmDeleteProject").addEventListener("click", function () {
       var id = dialog.dataset.project;
@@ -187,18 +195,34 @@
     var html = '<div class="create-row">' +
       '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>' +
       '<button class="project-card new-project" type="button" data-note-new="1"><span class="project-plus" aria-hidden="true">+</span><strong>New note</strong></button></div>';
-    var cards = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
-      var customer = projects[ex.id] ? projects[ex.id].customer : ex;
-      return projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company, ex.goal);
+    var items = [], stamped = false;
+    function when(id, st, fallback) {
+      // Projects saved before creation times existed get stamped once, keeping their relative order.
+      if (st && st.createdAt === undefined && !st.sortAt) { st.createdAt = new Date(Date.now() + items.length).toISOString(); st.createdBy = st.createdBy || USER; stamped = true; }
+      return st && (st.createdAt || st.sortAt) ? st : fallback;
+    }
+    EX.filter(function (ex) { return projects[ex.id] !== null; }).forEach(function (ex) {
+      var st = projects[ex.id], meta = st && (st.createdAt || st.sortAt) ? st : { createdAt: ex.created, createdBy: ex.createdBy };
+      var customer = st ? st.customer : ex;
+      items.push({ t: meta.createdAt || meta.sortAt, html: projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company, ex.goal, meta.createdBy, meta.createdAt) });
     });
-    Object.keys(projects).filter(function (id) { return projects[id] && !EX.some(function (ex) { return ex.id === id; }); }).forEach(function (id) {
-      var customer = projects[id].customer;
-      cards.push(projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company));
-    });
-    if (window.SecSimNotes) cards = cards.concat(window.SecSimNotes.cards(listProjects()));
-    $("projectCards").innerHTML = html + '<div class="project-grid">' + cards.join("") + "</div>";
+    Object.keys(projects).filter(function (id) { return projects[id] && !EX.some(function (ex) { return ex.id === id; }); })
+      .sort(function (x, y) { return (parseInt(x.replace(/\D/g, ""), 10) || 0) - (parseInt(y.replace(/\D/g, ""), 10) || 0); })
+      .forEach(function (id) {
+        var st = projects[id], meta = when(id, st, st), customer = st.customer;
+        items.push({ t: meta.createdAt || meta.sortAt, html: projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company, null, meta.createdBy, meta.createdAt) });
+      });
+    if (stamped) { try { persistProjects(projects); } catch (_) {} }
+    if (window.SecSimNotes) items = items.concat(window.SecSimNotes.cards(listProjects()));
+    items.sort(function (x, y) { return Date.parse(x.t) - Date.parse(y.t); });
+    $("projectCards").innerHTML = html + '<div class="project-grid">' + items.map(function (i) { return i.html; }).join("") + "</div>";
   }
-  window.SecSimNotesHost = { refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); } };
+  function byLine(by, when) {
+    if (!by && !when) return "";
+    var d = when ? new Date(when) : null, date = d && !isNaN(d) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+    return '<span class="card-by">By ' + esc(by || "unknown") + (date ? " · " + esc(date) : "") + "</span>";
+  }
+  window.SecSimNotesHost = { byLine: byLine, user: function () { return USER; }, refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); } };
   function listProjects() {
     var out = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
       return { id: ex.id, name: (projects[ex.id] && projects[ex.id].customer.projectName) || defaultProjectName(ex) };
@@ -209,10 +233,10 @@
     return out;
   }
   var FOLDER = '<svg class="card-icon" viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="22" height="15" rx="2"/><path d="M8 7V4a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4"/></svg>';
-  function projectCard(id, name, company, goal) {
+  function projectCard(id, name, company, goal, by, when) {
     var title = esc(name || "Untitled project");
     return '<div class="project-tile"><button class="project-card" type="button" data-project="' + esc(id) + '"' + (goal ? ' title="' + esc("Learning goal: " + goal) + '"' : "") + ">" + FOLDER + "<strong>" +
-      title + '</strong><span>' + esc(company || "Company name pending") + '</span></button>' +
+      title + '</strong><span>' + esc(company || "Company name pending") + '</span>' + byLine(by, when) + '</button>' +
       '<button class="ghost project-delete" type="button" data-delete-project="' + esc(id) + '" aria-label="Delete ' + title + '">' +
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';
   }
@@ -222,11 +246,15 @@
       while (projects["custom-" + n]) n++;
       id = "custom-" + n;
       projects[id] = blankState();
+      projects[id].createdAt = new Date().toISOString();
+      projects[id].createdBy = USER;
     }
     var ex = EX.find(function (example) { return example.id === id; });
     state = projects[id] || (projects[id] = stateFromExample(ex));
     // Projects saved before channel layouts existed: adopt the example's layout once (null = removed on purpose).
     if (ex && ex.logical && state.customer && state.customer.logical === undefined) { state.customer.logical = JSON.parse(JSON.stringify(ex.logical)); save(); }
+    if (state.createdAt === undefined && !state.sortAt) { state.createdAt = ex && ex.created ? ex.created : new Date().toISOString(); }
+    if (!state.createdBy) { state.createdBy = ex && ex.createdBy ? ex.createdBy : USER; }
     var customer = state.customer;
     customer.projectName ??= ex ? defaultProjectName(ex) : customer.company || "";
     customer.description ??= ex ? ex.story : "";
@@ -279,6 +307,14 @@
       }
     };
   }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayValue(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function withDay(iso, day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day), old = new Date(iso);
+    if (!m) return null;
+    if (isNaN(old)) old = new Date();
+    return new Date(+m[1], +m[2] - 1, +m[3], old.getHours(), old.getMinutes(), old.getSeconds()).toISOString();
+  }
   function renderCustomer() {
     var c = state.customer;
     var catLabels = {}; Object.keys(CAT.genericControls).forEach(function (k) { if (k[0] !== "_") catLabels[k] = CAT.genericControls[k].label; });
@@ -290,6 +326,10 @@
     var h = '<div class="panel"><h3>Project details</h3><div class="grid2 project-details">' +
       '<label>Project name<input data-path="projectName" value="' + esc(c.projectName) + '"></label>' +
       '<label>Company name<input data-path="company" value="' + esc(c.company) + '"></label>' +
+      '<label>Owner (created by)<input data-meta="createdBy" value="' + esc(state.createdBy || "") + '" placeholder="Who owns this project"></label>' +
+      '<label>Created on<span class="note-link-row"><input type="date" data-meta="createdAt" value="' + esc(dayValue(state.createdAt)) + '">' +
+        '<button class="ghost small" type="button" data-clear-date="1"' + (state.createdAt ? "" : " disabled") + ' title="Hide the creation date on the project card">Clear date</button></span>' +
+        (state.createdAt ? "" : '<span class="muted" style="font-size:12px">No date: the card shows only the owner. Pick a date to show one again.</span>') + '</label>' +
       '<label class="project-description">Description (written requirements)<textarea data-path="description" rows="5">' + esc(c.description) + '</textarea></label></div></div>';
     h += '<div class="panel"><h3>Network zones</h3><p class="hint">Enter what the customer has today. The Internet and Perimeter zones always exist.</p><div class="row">' +
       ["dmz", "internal", "cloud"].map(function (z) { return '<label class="row" style="gap:5px"><input type="checkbox" data-zone="' + z + '"' + (c.zones[z] ? " checked" : "") + "> " + ({ dmz: "DMZ", internal: "Internal / datacentre", cloud: "Cloud / IaaS" })[z] + "</label>"; }).join("") + "</div></div>";
@@ -319,7 +359,16 @@
     el.innerHTML = h;
     el.onchange = function (e) {
       var t = e.target, p = t.getAttribute("data-path");
-      if (t.hasAttribute("data-zone")) { state.customer.zones[t.getAttribute("data-zone")] = t.checked; }
+      if (t.hasAttribute("data-meta")) {
+        // Owner and creation date live on the project itself, not in the customer data.
+        if (t.getAttribute("data-meta") === "createdBy") { state.createdBy = t.value.trim() || USER; t.value = state.createdBy; }
+        else {
+          var iso = withDay(state.createdAt || state.sortAt, t.value);
+          if (iso) { var hadNone = !state.createdAt; state.createdAt = iso; delete state.sortAt; if (hadNone) { save(); renderCustomer(); return; } }
+          else t.value = dayValue(state.createdAt);
+        }
+      }
+      else if (t.hasAttribute("data-zone")) { state.customer.zones[t.getAttribute("data-zone")] = t.checked; }
       else if (t.hasAttribute("data-retire")) { state.customer.tools[+t.getAttribute("data-retire")].retired = t.checked; }
       else if (p) {
         var parts = p.split("."), o = state.customer;
@@ -335,6 +384,7 @@
     };
     el.onclick = function (e) {
       var t = e.target;
+      if (t.hasAttribute("data-clear-date")) { $("clearDateDialog").showModal(); return; }
       if (t.hasAttribute("data-logical-create")) { state.customer.logical = defaultLogical(); save(); renderCustomer(); return; }
       if (t.hasAttribute("data-logical-remove")) { if (confirm("Remove the channel layout? The block diagram falls back to the automatic zone view.")) { state.customer.logical = null; save(); renderCustomer(); } return; }
       if (t.hasAttribute("data-add")) {

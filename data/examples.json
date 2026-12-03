@@ -178,7 +178,9 @@
           ]
         },
         "placement": {}
-      }
+      },
+      "created": "2026-12-03T06:00:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "easy-cafe",
@@ -346,7 +348,9 @@
           ]
         },
         "placement": {}
-      }
+      },
+      "created": "2026-12-03T06:10:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "easy-school",
@@ -545,7 +549,9 @@
           ]
         },
         "placement": {}
-      }
+      },
+      "created": "2026-12-03T06:20:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "medium-law",
@@ -810,7 +816,9 @@
           "dlp-mgmt": "ESX-01",
           "dlp-protector": "ESX-01"
         }
-      }
+      },
+      "created": "2026-12-03T06:30:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "medium-remote",
@@ -1052,7 +1060,9 @@
         "placement": {
           "pa-ztna-conn": "HV-01"
         }
-      }
+      },
+      "created": "2026-12-03T06:40:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "hard-logistics",
@@ -1386,7 +1396,9 @@
           "dlp-mgmt": "ESX-01",
           "xdr-broker": "UTIL-01"
         }
-      }
+      },
+      "created": "2026-12-03T06:50:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "hard-health",
@@ -1700,7 +1712,9 @@
           "dsc-connector": "HV-01",
           "dlp-mgmt": "HV-01"
         }
-      }
+      },
+      "created": "2026-12-03T07:00:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "complex-bank",
@@ -2294,7 +2308,9 @@
           "dlp-protector": "ESX-02",
           "pa-ztna-conn": "ESX-02"
         }
-      }
+      },
+      "created": "2026-12-03T07:10:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "complex-manufacturing",
@@ -2769,7 +2785,9 @@
           "xdr-broker": "ESX-02",
           "pa-ztna-conn": "ESX-02"
         }
-      }
+      },
+      "created": "2026-12-03T07:20:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "onprem",
@@ -3148,7 +3166,9 @@
         ],
         "caption": "Row 1 is the web channel, row 2 the email channel, row 3 remote access. Red text marks an assumed gap; confirm in discovery."
       },
-      "level": "case"
+      "level": "case",
+      "created": "2026-11-27T10:00:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "hybrid",
@@ -3452,7 +3472,9 @@
         ],
         "caption": "Row 1 is remote access, row 2 office web and SaaS use, row 3 the customer portal. Red text marks an assumed gap; confirm in discovery."
       },
-      "level": "case"
+      "level": "case",
+      "created": "2026-11-27T10:05:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "cloud",
@@ -3683,7 +3705,9 @@
         ],
         "caption": "Row 1 is web and SaaS use, row 2 private apps in Azure, row 3 email. Red text marks an assumed gap; confirm in discovery."
       },
-      "level": "case"
+      "level": "case",
+      "created": "2026-11-27T10:10:00Z",
+      "createdBy": "SecSim (sample)"
     },
     {
       "id": "channels",
@@ -4132,7 +4156,9 @@
           "dlp-protector": "ESX-01"
         }
       },
-      "level": "case"
+      "level": "case",
+      "created": "2026-11-27T15:00:00Z",
+      "createdBy": "SecSim (sample)"
     }
   ]
 }

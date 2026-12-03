@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-12-03 (learning path and notes)_
+_Last updated: 2026-12-03 (simple card grid, creators, creation order, editable owner and date)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -51,6 +51,12 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 3. Then your further specifications for the full simulation.
 
 ## Decisions (dated)
+- **2026-12-03:** The Projects page is one simple grid:
+  - Same card format for projects (folder icon) and notes (book icon, "Note · linked project" subtitle).
+  - No group headings, no level tags and no "Projects" heading.
+  - Cards carry "By <creator> · date". Order is creation time, oldest first, mixed.
+  - Bundled content has seeded creation times in authoring order: the four case studies on 27 Nov, then the learning projects with each sample note right after its project. Anything you create appears after it.
+  - Bundled items are credited to "SecSim (sample)", not to the user, because the user did not write them.
 - **2026-12-03:** The learning path is graded by what each level teaches:
   - **Easy:** one product, every gap closes.
   - **Medium:** two products, hardware amber, a hairpin.
@@ -87,6 +93,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Forcepoint DLP docs are at **10.4**. The management server is Windows Server 2016/2019/2022. SQL Server Standard/Enterprise **cannot** reside on the management server; SQL Express can.
 
 ## Open questions for you
+- Should notes also get an editable owner and created-on date, like projects?
 - Learning path: should each project also get a short quiz (for example "Why is ESX-01 amber?") with answers revealed on click? The Medium 1 study note shows the format.
 - The AI assistant lives on the `chatbot` branch. When it is merged, should it also be able to create and edit notes?
 1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
@@ -153,6 +160,14 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-12-03:** Added **Clear date** next to Created on, with a confirmation pop-up. It hides the date on the card (the card shows only the owner) and keeps the card's place in the order. Cleared dates stay cleared after a reload, also for bundled projects; picking a date restores it (5 new browser checks).
+- **2026-12-03:** Project details gained editable **Owner (created by)** and **Created on** fields. Cards and ordering follow them, and the values persist (4 new browser checks).
+- **2026-12-03:** Simple card grid:
+  - Removed level tags and group headings; one grid of project and note cards with centred, medium-sized New project and New note buttons.
+  - One icon per card (folder or book); the stray folder behind the book is gone.
+  - Added "By <creator> · date" to cards, creation-time ordering (oldest first, mixed), and `created` or `createdBy` on all bundled items, with validator checks including "not in the future".
+  - Added an Open project button in the note editor.
+  - Cache-busting `?v=` on local scripts and styles.
 - **2026-12-03:** Learning path and notes:
   - 9 graded fictional projects with goals and channel layouts; the Projects page is grouped Easy, Medium, Hard, Complex, Case studies and My projects.
   - New note card, note editor and confirmation, 8 sample notes (`data/notes.json`, bundled and validated), and `js/notes.js`.

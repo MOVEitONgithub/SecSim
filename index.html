@@ -101,6 +101,15 @@
   </footer>
 </section>
 
+<dialog class="app-dialog" id="clearDateDialog" aria-labelledby="clearDateTitle">
+  <h2 id="clearDateTitle">Clear the creation date?</h2>
+  <p>The date will no longer show on this project's card on the dashboard. You can pick a date again at any time. The card keeps its place in the list.</p>
+  <div class="dialog-actions">
+    <button class="ghost" type="button" id="clearDateNo" autofocus>Cancel</button>
+    <button class="danger-button" type="button" id="clearDateYes">Clear date</button>
+  </div>
+</dialog>
+
 <dialog class="app-dialog" id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectMessage">
   <h2 id="deleteProjectTitle">Delete project?</h2>
   <p id="deleteProjectMessage">Delete <strong id="deleteProjectName"></strong> and its saved changes from this browser?</p>

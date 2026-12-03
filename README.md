@@ -56,7 +56,9 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
 
 - **Projects:** The welcome page opens after sign-in. Open an example or choose **New project** to start blank. Use **Projects** in the header to switch. Each project autosaves in the browser, and **Save project** shows whether the save succeeded. Use the trash button on a card to delete it after confirming in the themed dialog.
 - **Appearance:** The security-console theme opens in dark mode with mint accents, a grid backdrop and a radar-inspired sign-in screen. Switch to Light from the login page or app header. Your browser remembers the choice.
-- **Learning path (Projects page)**: 9 graded practice projects, all fictional. Each card shows its level and a learning goal.
+- **Projects page**: a centred **New project** and **New note** pair, then one grid of simple cards (no headings, groups or level tags). Projects show a folder icon and notes a book icon. Every card shows its title, company (or linked project) and **By <creator> · date**. Cards are ordered purely by creation time, oldest first, with projects and notes mixed, so anything you create appears after what already exists. Hover a learning project to see its learning goal.
+- **Owner and created-on date**: in a project's **Customer requirements → Project details** you can type the owner and pick the creation date by hand. The card and the ordering follow immediately. Changing the date keeps the time of day, so projects made on the same day keep their order. Clearing the owner falls back to your name. **Clear date** (next to the date) asks for confirmation, then hides the date: the card shows just "By <owner>". The card keeps its place in the order, and picking a date again brings the date back.
+- **Learning path**: 9 graded practice projects, all fictional. Their levels (Easy, Medium, Hard, Complex) are in the titles.
   - **Easy 1 Corner Dental Clinic:** EDR over antivirus, and USB control.
   - **Easy 2 Blue Fern Cafés:** cloud web gateway and CASB with no servers.
   - **Easy 3 Hilltop Primary School:** NGFW URL filtering and file analysis.
@@ -67,10 +69,10 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
   - **Complex 1 Atlas Digital Bank:** five channels, an AI assistant and an API, keeping the EDR that works, and gaps no product closes.
   - **Complex 2 Orbital Manufacturing Group:** multi-site and multi-cloud, five DLP components, and gaps left open by UNVERIFIED evidence.
 - **Notes**:
-  - A **New note** card sits next to **New project**. Notes have a title, a linked project, tags and free text, and are saved in your browser.
+  - Notes have a title, a linked project (the editor has an **Open project** button), tags and free text, and are saved in your browser. Each note records who created it (your `USER_NAME` from `config.js`) and when; editing never changes either.
   - Click a note to edit it. Deleting always asks for confirmation.
   - 8 sample learning notes ship with the app (start here, badges, hairpins, certificate pinning, open gaps, product renames, a hardware study note, a meeting checklist). Factual notes link to their sources.
-  - Editing a sample marks it "Sample (edited)".
+  - Bundled projects and notes show "By SecSim (sample)"; yours show your name.
 - **Case studies** (also fictional):
   1. *Fully on-premises* manufacturer: Palo Alto NGFW + Panorama, Forcepoint DLP, Cortex XDR. One host is deliberately undersized, so the hardware check shows a warning.
   2. *Hybrid* logistics firm: Prisma Access (with ZTNA, the VPN is retired), Palo Alto SaaS Security, Forcepoint DLP, CrowdStrike Falcon and Identity Protection. Its existing EDR already stops ransomware, and the tool says so.
