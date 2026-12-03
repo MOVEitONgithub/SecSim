@@ -151,7 +151,9 @@
   function srcLinks(ids) {
     return (ids || []).map(function (id, i) {
       var s = CAT.sources[id];
-      return s ? '<a class="src" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.title + " (accessed " + s.accessed + ")") + '">[' + (i + 1) + "]</a>" : "";
+      if (!s) return "";
+      return s.url ? '<a class="src" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.title + " (accessed " + s.accessed + ")") + '">[' + (i + 1) + "]</a>"
+        : '<span class="src" title="' + esc(s.title + " (document, no web link)") + '">[' + (i + 1) + "]</span>";
     }).join("");
   }
   function fact(f, prefix) {
@@ -218,6 +220,7 @@
         return;
       }
       projects = next;
+      resetCardFilter();
       creationDialog.close();
       openProject(id, true);
       notify("Project created", project.customer.projectName || "Untitled project");
@@ -242,6 +245,8 @@
       showProjects();
       notify("Project deleted");
     });
+    $("projectCards").addEventListener("input", function (e) { if (e.target.id === "cardSearch") { cardQuery = e.target.value; applyCardFilter(); } });
+    $("projectCards").addEventListener("change", function (e) { if (e.target.id === "cardFilter") { cardType = e.target.value; applyCardFilter(); } });
     $("projectCards").addEventListener("click", function (e) {
       var remove = e.target.closest("button[data-delete-project]");
       if (remove) {
@@ -294,25 +299,51 @@
     EX.filter(function (ex) { return projects[ex.id] !== null; }).forEach(function (ex) {
       var st = projects[ex.id], meta = st && (st.createdAt || st.sortAt) ? st : { createdAt: ex.created, createdBy: ex.createdBy };
       var customer = st ? st.customer : ex;
-      items.push({ t: meta.createdAt || meta.sortAt, html: projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company, ex.goal, meta.createdBy, meta.createdAt) });
+      items.push({ type: "project", text: searchText([customer.projectName ?? defaultProjectName(ex), customer.company, meta.createdBy, customer.description, ex.goal]),
+        t: meta.createdAt || meta.sortAt, html: projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company, ex.goal, meta.createdBy, meta.createdAt) });
     });
     Object.keys(projects).filter(function (id) { return projects[id] && !EX.some(function (ex) { return ex.id === id; }); })
       .sort(function (x, y) { return (parseInt(x.replace(/\D/g, ""), 10) || 0) - (parseInt(y.replace(/\D/g, ""), 10) || 0); })
       .forEach(function (id) {
         var st = projects[id], meta = when(id, st, st), customer = st.customer;
-        items.push({ t: meta.createdAt || meta.sortAt, html: projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company, null, meta.createdBy, meta.createdAt) });
+        items.push({ type: "project", text: searchText([customer.projectName, customer.company, meta.createdBy, customer.description]),
+          t: meta.createdAt || meta.sortAt, html: projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company, null, meta.createdBy, meta.createdAt) });
       });
     if (stamped) { try { persistProjects(projects); } catch (_) {} }
     if (window.SecSimNotes) items = items.concat(window.SecSimNotes.cards(listProjects()));
     items.sort(function (x, y) { return Date.parse(x.t) - Date.parse(y.t); });
-    $("projectCards").innerHTML = html + '<div class="project-grid">' + items.map(function (i) { return i.html; }).join("") + "</div>";
+    cardItems = items;
+    $("projectCards").innerHTML = html + searchBar() + '<div class="project-grid" id="cardGrid"></div>';
+    applyCardFilter();
+  }
+  // ---- Search and type filter (Projects / Notes). Only the grid re-renders while typing, so focus is kept. ----
+  var cardItems = [], cardQuery = "", cardType = "all";
+  function searchText(parts) { return parts.filter(Boolean).join(" ").toLowerCase(); }
+  function resetCardFilter() { cardQuery = ""; cardType = "all"; }
+  function searchBar() {
+    return '<div class="search-row" role="search"><div class="search-box">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input type="search" id="cardSearch" placeholder="Search projects and notes" aria-label="Search projects and notes" autocomplete="off" value="' + esc(cardQuery) + '"></div>' +
+      '<select id="cardFilter" aria-label="Show">' + [["all", "All items"], ["project", "Projects only"], ["note", "Notes only"]].map(function (o) {
+        return '<option value="' + o[0] + '"' + (cardType === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
+      }).join("") + '</select><span class="muted" id="cardCount" role="status"></span></div>';
+  }
+  function applyCardFilter() {
+    var grid = $("cardGrid");
+    if (!grid) return;
+    var words = cardQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = cardItems.filter(function (i) { return (cardType === "all" || i.type === cardType) && words.every(function (w) { return (i.text || "").indexOf(w) >= 0; }); });
+    grid.innerHTML = shown.length ? shown.map(function (i) { return i.html; }).join("") : "";
+    grid.classList.toggle("is-empty", !shown.length);
+    if (!shown.length) grid.innerHTML = '<p class="no-results">No matches. Try different words, or choose "All items".</p>';
+    $("cardCount").textContent = cardQuery || cardType !== "all" ? "Showing " + shown.length + " of " + cardItems.length : "";
   }
   function byLine(by, when) {
     if (!by && !when) return "";
     var d = when ? new Date(when) : null, date = d && !isNaN(d) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
     return '<span class="card-by">By ' + esc(by || "unknown") + (date ? " · " + esc(date) : "") + "</span>";
   }
-  window.SecSimNotesHost = { byLine: byLine, user: function () { return USER; }, refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); }, notify: notify };
+  window.SecSimNotesHost = { resetFilter: resetCardFilter, byLine: byLine, user: function () { return USER; }, refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); }, notify: notify };
   function listProjects() {
     var out = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
       return { id: ex.id, name: (projects[ex.id] && projects[ex.id].customer.projectName) || defaultProjectName(ex) };
@@ -931,7 +962,7 @@
       Object.keys(CAT.genericControls).filter(function (k) { return k[0] !== "_"; }).map(function (k) { var g = CAT.genericControls[k];
         return "<tr><td>" + esc(g.label) + "</td><td>" + (g.caps.length ? g.caps.map(function (c) { return esc(c.cap + " → " + c.outcome + ": " + c.note); }).join("<br>") : esc(g.risk || "None")) + "</td></tr>"; }).join("") + "</tbody></table></div>";
     h += '<div class="panel"><h3>Sources</h3><table class="t"><thead><tr><th>ID</th><th>Title</th><th>Accessed</th></tr></thead><tbody>' +
-      Object.keys(CAT.sources).map(function (k) { var s = CAT.sources[k]; return "<tr><td><code>" + esc(k) + '</code></td><td><a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + "</a></td><td>" + esc(s.accessed) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+      Object.keys(CAT.sources).map(function (k) { var s = CAT.sources[k]; return "<tr><td><code>" + esc(k) + '</code></td><td>' + (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + "</a>" : esc(s.title) + ' <span class="muted">(document, no web link)</span>') + "</td><td>" + esc(s.accessed) + "</td></tr>"; }).join("") + "</tbody></table></div>";
     $("tab-sources").innerHTML = h;
   }
 

@@ -59,7 +59,10 @@
     "fp-pinned-apps": {"title": "Forcepoint Mobile Endpoint Agent (iOS): Certificate-pinned apps and SSL/TLS bypass domains", "url": "https://help.forcepoint.com/fpdsc/mobile-endpoint-agent/ios/online-help/guid-c62f1d81-cbaf-4e0f-ad06-652466fd8677.html", "accessed": "2026-11-27"},
     "pan-airs": {"title": "Prisma AIRS documentation (landing page, updated 2026-11-04)", "url": "https://docs.paloaltonetworks.com/ai-runtime-security", "accessed": "2026-11-27"},
     "pan-airs-overview": {"title": "Prisma AIRS: AI Runtime Security overview (updated 2026-09-21)", "url": "https://docs.paloaltonetworks.com/prisma-airs/getting-started/ai-runtime-security-overview", "accessed": "2026-11-27"},
-    "owasp-bola": {"title": "OWASP API Security Top 10 2023: API1 Broken Object Level Authorization", "url": "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization", "accessed": "2026-11-27"}
+    "owasp-bola": {"title": "OWASP API Security Top 10 2023: API1 Broken Object Level Authorization", "url": "https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization", "accessed": "2026-11-27"},
+    "doc-airgap": {"kind": "document", "title": "Air-Gapped and Hybrid Security Architectures (research PDF supplied by the project owner)", "url": "", "accessed": "2026-12-03"},
+    "doc-pk-bank": {"kind": "document", "title": "Pakistani Bank: Regulatory Drivers, Product Mapping, Competitors and Licensing (research note, researched 1 Dec 2026; supplied by the project owner)", "url": "", "accessed": "2026-12-03"},
+    "doc-pk-mfg": {"kind": "document", "title": "Pakistani Manufacturing Sector: Regulatory Drivers and Product Mapping (research note, researched 1 Dec 2026; supplied by the project owner)", "url": "", "accessed": "2026-12-03"}
   },
 
   "vendors": [

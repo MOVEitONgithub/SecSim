@@ -32,13 +32,15 @@
       var sub = "Note" + (n.project && names[n.project] ? " · " + names[n.project] : "");
       // Older notes without a stored date show their last-edited time; a cleared date ("") shows nothing.
       var shown = n.created === undefined ? n.updated : n.created;
-      return { t: n.created || n.sortAt || n.updated || new Date(0).toISOString(), html: '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
+      var linked = n.project && names[n.project] ? names[n.project] : "";
+      return { type: "note", text: [n.title, n.body, (n.tags || []).join(" "), linked, n.createdBy || (n.sample ? "SecSim (sample)" : host().user())].filter(Boolean).join(" ").toLowerCase(),
+        t: n.created || n.sortAt || n.updated || new Date(0).toISOString(), html: '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
         "<strong>" + esc(n.title || "Untitled note") + "</strong><span>" + esc(sub) + "</span>" + host().byLine(n.createdBy || (n.sample ? "SecSim (sample)" : host().user()), shown) + "</button>" +
         '<button class="ghost project-delete" type="button" data-note-delete="' + esc(n.id) + '" aria-label="Delete note ' + esc(n.title) + '">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>' };
     });
   }
-  function host() { return window.SecSimNotesHost || { byLine: function () { return ""; }, user: function () { return ""; }, refresh: function () {}, projects: function () { return []; }, openProject: function () {}, notify: function () {} }; }
+  function host() { return window.SecSimNotesHost || { resetFilter: function () {}, byLine: function () { return ""; }, user: function () { return ""; }, refresh: function () {}, projects: function () { return []; }, openProject: function () {}, notify: function () {} }; }
   function render() { host().refresh(); }
 
   // ---------- Editor dialog ----------
@@ -96,7 +98,7 @@
       return '<option value="' + esc(p.id) + '"' + (n && n.project === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>";
     }).join("");
     var srcs = (n && n.sources) || [];
-    $("noteSources").innerHTML = srcs.length ? "Sources: " + srcs.map(function (s, i) { var x = SOURCES[s]; return x ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.title + " (accessed " + x.accessed + ")") + '">[' + (i + 1) + "] " + esc(x.title) + "</a>" : ""; }).join(" ") : "";
+    $("noteSources").innerHTML = srcs.length ? "Sources: " + srcs.map(function (s, i) { var x = SOURCES[s]; if (!x) return ""; return x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.title + " (accessed " + x.accessed + ")") + '">[' + (i + 1) + "] " + esc(x.title) + "</a>" : "<span>[" + (i + 1) + "] " + esc(x.title) + " (document)</span>"; }).join(" ") : "";
     // Owner and creation date. A new note starts as you, today; both can be changed before saving.
     var now = new Date().toISOString();
     shownCreated = n ? (n.created === undefined ? n.updated || "" : n.created) : now;
@@ -130,6 +132,7 @@
     else note.created = withDay(orderKey || now, day) || now;
     saved[id] = note;
     try { store(saved); } catch (_) { return fail("Could not save the note in this browser."); }
+    if (!base) host().resetFilter();   // a new note must not be hidden by an old search
     dlg.close(); render();
     host().notify(base ? "Note saved" : "Note created", title);
   });

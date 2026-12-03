@@ -36,13 +36,14 @@ await send("Page.navigate", { url }); await sleep(800);
 const login = `localStorage.clear(); sessionStorage.clear(); document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`;
 await js(login); await sleep(500);
 
+const NP = await js(`window.SECSIM_DATA.examples.examples.length`), NN = await js(`window.SECSIM_DATA.notes.notes.length`);
 const count = (sel) => js(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
 check((await count(".level-badge, .level-heading, .projects-heading, .project-goal")) === 0, "no level tags, group headings or 'Projects' heading");
 check(await js(`document.querySelectorAll('.create-row [data-project="new"], .create-row [data-note-new]').length === 2`), "New project and New note sit together");
 check(await js(`getComputedStyle(document.querySelector('.create-row')).justifyContent === 'center'`), "create buttons are centred");
 check(await js(`(() => { const r = document.querySelector('.create-row .project-card').getBoundingClientRect(); return r.width >= 180 && r.width <= 260; })()`), "create buttons are medium-sized");
 check(await js(`document.querySelectorAll('.project-grid').length === 1`), "projects and notes share one grid");
-check((await count('.project-grid [data-project]')) === 13 && (await count('.project-grid [data-note]')) === 8, "13 project cards and 8 note cards");
+check((await count('.project-grid [data-project]')) === NP && (await count('.project-grid [data-note]')) === NN, `${NP} project cards and ${NN} note cards`);
 check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')]; const first = t.findIndex(x => x.classList.contains('note-tile')); const lastProject = t.map(x => x.classList.contains('note-tile')).lastIndexOf(false); return first >= 0 && first < lastProject; })()`), "notes and projects are mixed (not grouped): a note appears before the last project");
 check(await js(`(() => { const D = window.SECSIM_DATA; const when = {}; D.examples.examples.forEach(e => when[e.id] = e.created); D.notes.notes.forEach(n => when[n.id] = n.created);
   const ids = [...document.querySelectorAll('.project-grid [data-project], .project-grid [data-note]')].map(b => b.dataset.project || b.dataset.note); const ts = ids.map(i => Date.parse(when[i])); return ts.every((t, i) => i === 0 || ts[i - 1] <= t); })()`), "cards are in creation order, oldest first");
@@ -50,12 +51,51 @@ check(await js(`[...document.querySelectorAll('.project-grid .card-by')].every(b
 check(await js(`[...document.querySelectorAll('.project-tile')].every(t => t.classList.contains('note-tile') ? !!t.querySelector('svg.card-icon path[d^="M16 5"]') && !t.querySelector('svg.card-icon rect') : !!t.querySelector('svg.card-icon rect') && !t.querySelector('svg.card-icon path[d^="M16 5"]'))`), "projects show a folder, notes show a book")
 check(await js(`(document.querySelector('[data-project="easy-dental"]').title || '').startsWith('Learning goal')`), "learning goal kept as a hover tooltip");
 
+// Search bar and type filter (between the create buttons and the grid).
+check(await js(`!!document.querySelector('.create-row + .search-row #cardSearch') && !!document.querySelector('.search-row #cardFilter')`), "search bar and filter drop-down sit between the create buttons and the cards");
+check(await js(`[...document.querySelectorAll('#cardFilter option')].map(o => o.textContent).join('|') === 'All items|Projects only|Notes only'`), "drop-down offers All, Projects and Notes");
+const tiles = (kind) => js(`document.querySelectorAll('#cardGrid .project-tile${kind || ""}').length`);
+const search = async (v) => { await js(`(() => { const i = document.getElementById('cardSearch'); i.focus(); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`); await sleep(120); };
+const filter = async (v) => { await js(`(() => { const s = document.getElementById('cardFilter'); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); await sleep(120); };
+await filter("project");
+check((await tiles()) === NP && (await tiles(".note-tile")) === 0, "Projects only: every project card, no notes");
+await filter("note");
+check((await tiles()) === NN && (await tiles(":not(.note-tile)")) === 0, "Notes only: every note card, no projects");
+await filter("all");
+check((await tiles()) === NP + NN, "All items: every card");
+await search("hairpin");
+check(await js(`!!document.querySelector('#cardGrid [data-note="note-hairpin"]') && !!document.querySelector('#cardGrid [data-project="medium-remote"]') && !document.querySelector('#cardGrid [data-project="easy-dental"]')`), "search finds matching projects and notes by title and text");
+check(await js(`document.activeElement.id === 'cardSearch' && document.getElementById('cardCount').textContent.startsWith('Showing ')`), "typing keeps the focus in the search box and shows a result count");
+await filter("note");
+check((await tiles()) > 0 && (await tiles(":not(.note-tile)")) === 0, "search and filter combine (hairpin, notes only)");
+await filter("all"); await search("ESX-01 has 16 spare cores");
+check(await js(`document.querySelectorAll('#cardGrid .project-tile').length === 1 && !!document.querySelector('#cardGrid [data-note="note-law-hardware"]')`), "search also looks inside the note text");
+await search("northwind");
+check(await js(`document.querySelectorAll('#cardGrid .project-tile').length === 1 && !!document.querySelector('#cardGrid [data-project="onprem"]')`), "search matches the company name");
+await search("zzzzqq");
+check(await js(`document.querySelectorAll('#cardGrid .project-tile').length === 0 && !!document.querySelector('#cardGrid .no-results')`), "no matches shows a friendly message");
+await search("");
+check((await tiles()) === NP + NN && await js(`document.getElementById('cardCount').textContent === ''`), "clearing the search brings every card back");
+// Research notes (from the supplied PDFs): present, linked, cited, and honest about what is unconfirmed.
+check(await js(`['note-airgap','note-hybrid-link','note-pk-bank-regs','note-nadra','note-asm-vs-xdr','note-licensing-snapshot','note-falcon-cortex-dlp','note-confirm-first','note-mfg-regs','note-mfg-incidents','note-mfg-fit'].every(id => !!document.querySelector('[data-note="' + id + '"]'))`), "the 11 research notes are on the page");
+check(await js(`window.SECSIM_DATA.notes.notes.filter(n => /^note-(airgap|hybrid|pk|nadra|asm|licensing|falcon|confirm|mfg)/.test(n.id)).every(n => n.sources.length && n.sources.every(s => window.SECSIM_DATA.catalog.sources[s].kind === 'document'))`), "every research note cites the supplied document it came from");
+await search("48-hour");
+check(await js(`!!document.querySelector('#cardGrid [data-note="note-confirm-first"]')`), "the caveats note is searchable");
+await js(`document.querySelector('[data-note="note-confirm-first"]').click(); true`); await sleep(200);
+check(await js(`document.getElementById('noteSources').textContent.includes('Pakistani Bank') && document.getElementById('noteSources').textContent.includes('document') && !document.querySelector('#noteSources a')`), "a document source shows as plain text (no broken link)");
+await js(`document.getElementById('noteCancel').click(); true`); await sleep(150);
+await search("");
+
+// Leave a narrow search active: creating a note must clear it so the new note is visible.
+await filter("project"); await search("zzzzqq");
+
 // Create a note.
 await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);
 check(await js(`document.querySelector('.note-dialog').open`), "New note opens the editor");
 await js(`document.getElementById('noteTitle').value='My test note'; document.getElementById('noteBody').value='Line one Line two'; document.getElementById('noteTags').value='test, demo';
   document.getElementById('noteProject').value='medium-law'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
-check((await count('[data-note]')) === 9, "saving adds the note card");
+check((await count('[data-note]')) === NN + 1, "saving adds the note card, even though a search was active");
+check(await js(`document.getElementById('cardSearch').value === '' && document.getElementById('cardFilter').value === 'all'`), "creating a note clears the search and filter");
 check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.textContent.includes('My test note') && l.textContent.includes('Note · Medium 1'); })()`), "a new note is created last (oldest first), subtitle shows its linked project");
 check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.querySelector('.card-by').textContent.startsWith('By ' + window.APP_CONFIG.USER_NAME); })()`), "the new note shows who created it");
 
@@ -82,7 +122,7 @@ check((await count('[data-note="note-meeting"]')) === 0, "Confirm deletes the no
 // Persistence across a reload.
 await send("Page.reload"); await sleep(900);
 await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
-check((await count('[data-note]')) === 9 && (await count('[data-note="note-meeting"]')) === 0 && (await count('[data-project^="custom-"]')) === 1, "notes and the new project persist after reload (2 notes added, 1 deleted)");
+check((await count('[data-note]')) === NN + 1 && (await count('[data-note="note-meeting"]')) === 0 && (await count('[data-project^="custom-"]')) === 1, "notes and the new project persist after reload (2 notes added, 1 deleted)");
 if (shotPath) {
   const m = await send("Page.getLayoutMetrics");
   const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(Math.ceil(m.result.cssContentSize.height), 6000), scale: 1 } });

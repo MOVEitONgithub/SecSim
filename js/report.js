@@ -96,7 +96,7 @@
       section("Certificate pinning · " + lane, t.pinning.map(r => [r.entry.client, r.entry.server, fact(r.entry.pins), fact(r.entry.action),
         "Office inspection: " + (r.office.join(", ") || "none"), "Remote inspection: " + (r.remote.join(", ") || "none")].join(" · ")));
     }
-    section("Source directory", Object.entries(cat.sources).flatMap(([id,s]) => ["[" + id + "] " + s.title + " · accessed " + s.accessed, s.url]));
+    section("Source directory", Object.entries(cat.sources).flatMap(([id,s]) => ["[" + id + "] " + s.title + " · accessed " + s.accessed, s.url || "(document supplied by the project owner, no web link)"]));
     return pages;
   }
 

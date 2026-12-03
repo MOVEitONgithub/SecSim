@@ -115,6 +115,176 @@
       "body": "Before:\n- Replace the generic current tools with the customer's real products and licences.\n- Replace the latency defaults with measured round-trip times (ping or traceroute).\n- For every UNVERIFIED hardware figure, ask the vendor or partner for sizing.\n\nDuring:\n- Say 'modelled, not measured' when you show the attack simulation.\n- Show the gaps that stay open, and why.\n\nAfter:\n- Export the project (PDF or PowerPoint) and add the open questions.",
       "created": "2026-12-03T07:30:00Z",
       "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-airgap",
+      "title": "Air-gapped zones: what the research found",
+      "tags": [
+        "architecture",
+        "air-gapped"
+      ],
+      "project": null,
+      "sources": [
+        "doc-airgap"
+      ],
+      "body": "Layout (Architecture 1): an isolated zone (core banking or OT/SCADA) and a connected zone (corporate IT), joined only by a one-way data diode or transfer station.\n- Isolated zone: on-prem endpoint protection with its own console (Symantec SEPM or Trellix ePO On-prem), Forcepoint DLP in on-prem mode, a local log store, and signature updates carried in by hand (no live link).\n- Connected zone: cloud-managed XDR (Falcon or Cortex XDR), SIEM and attack-surface management. The cloud management console never reaches the isolated zone.\n- Risk: anything carried in on media is \"patient zero\".\n\nDocumented for air-gapped use: Symantec Endpoint Security, Trellix ePO On-prem, Carbon Black's air-gap tooling, and Forcepoint DLP's on-prem mode.\nNot supported as standard: Palo Alto's support channel says Cortex XDR does not support a fully offline environment. Microsoft Defender for Endpoint needs manual workarounds (GPO management, scripted offline updates).\n\nGap: no public documentation found for a native fully-offline mode of standard CrowdStrike Falcon or Cortex XDR. FedRAMP High, GovCloud and IL5 are authorised cloud environments, not air gaps. Ask both vendors before putting either in an isolated zone.",
+      "created": "2026-12-03T07:40:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-hybrid-link",
+      "title": "Hybrid: a segmented link instead of a diode",
+      "tags": [
+        "architecture",
+        "hybrid"
+      ],
+      "project": null,
+      "sources": [
+        "doc-airgap"
+      ],
+      "body": "Architecture 2 fits a connected majority plus one smaller isolated or sensitive segment (OT, core banking), the realistic shape for most banks and industrial customers.\n- Majority: Falcon or Cortex XDR, Forcepoint DLP (cloud or hybrid mode), SIEM, attack-surface management.\n- Sensitive segment: on-prem endpoint protection, on-prem Forcepoint DLP, local log retention with scheduled export to the central SIEM, and a Cortex XDR Broker VM as a relay.\n- The bridge is a managed, policy-controlled link (firewall + broker/relay + scheduled export), not a strict one-way diode.\n- The Broker VM is a relay, not an offline mode. Confirm its offline limits with Palo Alto.\n\nThe deciding question for every zone and vendor: does the management console have a genuine on-premises mode, or does it assume constant cloud reachability? Check per product and per version before it goes into a proposal.\n\nTry it: the Products tab lists the Broker VM's documented role and sizing.",
+      "created": "2026-12-03T07:41:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-pk-bank-regs",
+      "title": "Pakistani banks: the SBP rules at a glance",
+      "tags": [
+        "regulation",
+        "bank",
+        "Pakistan"
+      ],
+      "project": "complex-bank",
+      "sources": [
+        "doc-pk-bank"
+      ],
+      "body": "One regulator, one cyber rulebook: SBP circulars are addressed to banks, DFIs and microfinance banks (MFBs) together. MFBs get proportional treatment only for prudential rules (capital, lending), not for cybersecurity.\n- Cyber Shield strategy 2025-2030 (CRMD Circular Letter 01 of 2026): phased cyber-resilience mandate running to 2030. The best \"why now\" hook.\n- ETGRM (BPRD Circular 05 of 2017): risk-based technology governance. The umbrella clause for EDR/XDR and DLP as controls.\n- BPRD 07 of 2016: cyber-attack prevention arrangements.\n- BPRD 04 of 2023: digital banking security, including erasing confidential data from caches and memory. A direct data-handling (DLP) driver.\n- Digital Fraud Prevention policy (2023): credential-theft and account-takeover controls. Fits Falcon Identity Protection.\n- BPRD 06 of 2017 and 2019: outsourcing risk. Applies if buying managed MDR or managed DLP.\n- PSD 09 of 2018: PCI DSS feasibility for card banks.\nStandards banks layer on top: ISO 27001, PCI DSS, NIST CSF.\n\nStatus per the research: SBP circulars verified from primary sources. For the 48-hour breach rule and the Rs2.6 million precedent, see \"Confirm before you quote\".",
+      "created": "2026-12-03T07:42:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-nadra",
+      "title": "NADRA: the fourth data channel in a bank",
+      "tags": [
+        "bank",
+        "Pakistan",
+        "identity"
+      ],
+      "project": "complex-bank",
+      "sources": [
+        "doc-pk-bank"
+      ],
+      "body": "Banks connect live to NADRA for KYC and biometric identity checks. A chatbot, API and email view of the bank misses this channel.\n- SBP AML/CFT rules require CNIC verification from NADRA wherever required, with NADRA biometric verification as the primary control. If the controls aren't implemented and fraud follows, the bank carries the liability.\n- It applies to MFBs too (biometric verification is sufficient if proof is kept; NADRA Verisys is the fallback).\n- CNIC numbers and biometric templates can't be reissued like a password, so a leak here is arguably worse than ordinary account data.\n\nProduct angles: Forcepoint DLP classifies and guards the exchanged identity data. Falcon Identity Protection catches misuse of credentials that can reach the NADRA integration (a teller workstation or an API client).\n\nStatus per the research: SBP requirements verified from primary sources. NADRA's 2025 Digital Identity and NDEL regulations and the consent passcode come from news coverage only.\nConsider adding NADRA as a block in the bank's architecture if its onboarding flow uses Verisys.",
+      "created": "2026-12-03T07:43:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-asm-vs-xdr",
+      "title": "ASM vs XDR: proactive vs reactive",
+      "tags": [
+        "ASM",
+        "licensing"
+      ],
+      "project": null,
+      "sources": [
+        "doc-pk-bank"
+      ],
+      "body": "XDR and DLP are reactive: they detect and respond while an attack or a data movement happens. Attack surface management (ASM) is proactive: it finds what the bank exposes to the internet (forgotten servers, open ports, misconfigurations, shadow IT and shadow AI) and ranks it before an attacker does. They complement each other.\n- CrowdStrike: Falcon Exposure Management (includes EASM). A module on the Falcon console, licensed separately.\n- Palo Alto: Cortex Xpanse. A separate product and licence from Cortex XDR. Public-facing assets only, not internal vulnerability management.\n- Microsoft: Defender EASM, billed separately.\n- Forcepoint: no ASM product found.\n- All three price by discovered asset count, not by seat. A quote needs a discovery scan first (often a free trial or assessment).\n\nWhy it helps: a documented asset inventory and exposure register supports SBP Cyber Shield's proactive posture, and a scan is the fastest check of an \"assumed architecture\" before a POC.\nVendor outcome claims (98% fewer critical vulnerabilities, 75% less external risk) are customer-story marketing figures, not audited.",
+      "created": "2026-12-03T07:44:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-licensing-snapshot",
+      "title": "Licensing snapshot (indicative, re-confirm)",
+      "tags": [
+        "licensing",
+        "pricing"
+      ],
+      "project": null,
+      "sources": [
+        "doc-pk-bank"
+      ],
+      "body": "Every figure here is indicative. Re-confirm with the vendor before customer-facing use.\n- Falcon (per device, per year): Go $59.99, Pro $99.99, Enterprise $184.99. Elite and Complete (MDR) are contact-sales. These prices include a promotion (up to 50% off year one, Nov 23 to Dec 4, 2026, new annual customers only). Enterprise is the first tier with Identity Protection and Next-Gen SIEM. AIDR (AI prompt protection) is a separate add-on.\n- Forcepoint DLP: quote-based and modular (Network, Endpoint, Cloud Applications, DLP for Email; Compliance vs IP Protection licences). The AWS Marketplace listing for the Forcepoint ONE suite (now Data Security Cloud) shows a 100-user minimum.\n- Cortex XDR (reseller-indicative, per endpoint per year): Prevent about $48 to $72, Pro per Endpoint about $81 to $120, plus Pro per GB, Cloud per Host and XDR ONE (contact sales).\n- Priced by volume, not seats: ASM (Xpanse base about $60,000 a year, Falcon Exposure Management about $126.99 a licence a year, both reseller) and SIEM (Splunk, Falcon Next-Gen SIEM, XSIAM, Sentinel). Splunk at 100 to 200 GB/day is very roughly $120K to $260K a year all-in at list price; its Cloud Flex credit pricing is unpublished.\nNormalise these models before showing one blended number.",
+      "created": "2026-12-03T07:45:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-falcon-cortex-dlp",
+      "title": "Falcon vs Cortex XDR, and the DLP field",
+      "tags": [
+        "competitors",
+        "bank"
+      ],
+      "project": "complex-bank",
+      "sources": [
+        "doc-pk-bank"
+      ],
+      "body": "Falcon vs Cortex XDR\n- In the open market they compete for the same endpoint-agent seat. Don't propose both on one fleet; score Cortex XDR like any other alternative.\n- Falcon has a named identity module (Identity Protection). The research found no equally mature named identity module for Cortex XDR.\n- Cortex XDR correlates network and cloud telemetry natively if the bank already runs Palo Alto firewalls.\n- Two vendors means two consoles: an operating-effort penalty for a small SOC.\n\nDLP field\n- Forcepoint: one policy engine across email, web, network, endpoint and AI. Main threat: Microsoft Purview in a Microsoft 365-centric bank. Known risk: false positives on default Microsoft apps if thresholds aren't tuned. Plan tuning into the POC.\n- \"Basic\" DLP bundled into an XDR suite (for example Trend Micro's lower tiers) typically lacks fingerprinting, incident risk ranking and cross-channel consistency.\n- Symantec DLP: check the version. The 15.8 branch reached end of service on April 30, 2025.\n- Falcon Data Protection may overlap Forcepoint DLP on the endpoint. Check in the POC.\nReview scores and some vendor claims in the research are partly marketing, and sample sizes differ.",
+      "created": "2026-12-03T07:46:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-confirm-first",
+      "title": "Confirm before you quote",
+      "tags": [
+        "accuracy",
+        "pre-meeting"
+      ],
+      "project": null,
+      "sources": [
+        "doc-pk-bank",
+        "doc-pk-mfg"
+      ],
+      "body": "The research flags these as not yet confirmed. Don't state them as fact to a customer.\n- 48-hour breach notification and full compensation rule (bank): press coverage only. No confirmed circular number or text.\n- Rs2.6 million fraud-loss precedent (bank): from a news report. Confirm the date and the bank.\n- NADRA Digital Identity and NDEL Regulations 2025, and the consent passcode: news coverage, not NADRA's official text.\n- Pricing: Cortex XDR and Xpanse figures are reseller-indicative. Falcon prices include a time-limited promotion. Forcepoint DLP is quote-only. Splunk Cloud Flex credit pricing is unpublished.\n- Falcon AIDR (AI prompt and jailbreak protection) and Forcepoint's GenAI inspection: vendor statements, not checked against datasheets.\n- NTISB mandatory standards (manufacturing): the December 2025 deadline is from press coverage, and its reach to manufacturers is implied rather than stated.\n- PKCERT's supply-chain warning: only the headline was found. The draft Cybersecurity Act: press coverage only, no bill text.\n- OT/ICS products: not researched. The research covers IT-side products only.\n- Named ransomware victims: check customer sensitivities before naming a company.",
+      "created": "2026-12-03T07:47:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-mfg-regs",
+      "title": "Manufacturing: regulation and standards",
+      "tags": [
+        "regulation",
+        "manufacturing",
+        "Pakistan"
+      ],
+      "project": "complex-manufacturing",
+      "sources": [
+        "doc-pk-mfg"
+      ],
+      "body": "Manufacturing has no sector cyber regulator, so the levers are cross-sector.\n- SECP Section 40(B) advisories: manufacturers are SECP-registered companies, so this is the cleanest, least ambiguous citation (incident-response readiness, coordination with National CERT).\n- NTISB mandatory cybersecurity standards: December 2025 deadline for new procurements (press coverage), tightest for defence-linked entities. Non-compliant products are to be barred from government and defence procurement. Whether it reaches a given manufacturer is inferred, so confirm.\n- PECA 2016 and CERT Rules 2023: manufacturing isn't a first-wave critical-infrastructure sector, but can be designated.\n- Draft Cybersecurity Act: would add mandatory controls including supply-chain management. Draft only, from press coverage.\n- The Ministry of Industries and Production is on the national advisory circulars' distribution list (primary documents).\n\nStandards: IEC 62443 is the home standard for plant-floor (OT) security and complements ISO 27001 on the IT side. NISTIR 8183 is the voluntary manufacturing profile, with examples for process-based and discrete manufacturing. Find out which type the customer is.",
+      "created": "2026-12-03T07:48:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-mfg-incidents",
+      "title": "Manufacturing: incidents and how to use them",
+      "tags": [
+        "manufacturing",
+        "incidents"
+      ],
+      "project": "complex-manufacturing",
+      "sources": [
+        "doc-pk-mfg"
+      ],
+      "body": "Dated, named incidents make the risk concrete.\n- D.G. Khan Cement, July 2026: attack announced by APT73/Bashe (discovered July 6 to 7). Several independent threat-intel trackers agree. A Nishat Group company and one of Pakistan's largest cement makers.\n- Hyundai Nishat Motor, November 2025: claimed by \"direwolf\". One tracker, 100% confidence, status \"Claimed\".\n- PAFL, November 2025: attributed to Clop. One tracker, 70% confidence, so less certain than the other two.\n- Context: Kaspersky ICS CERT reported that in Q1 2026, 19.6% of industrial control systems globally had malicious objects blocked, with manufacturing attacks rising in several regions.\n\nUse with care: these are tracker-reported incidents, and attribution isn't certain. Check customer sensitivities before naming a company in a proposal.",
+      "created": "2026-12-03T07:49:00Z",
+      "createdBy": "SecSim (sample)"
+    },
+    {
+      "id": "note-mfg-fit",
+      "title": "Manufacturing: IT/OT split, IP data and supply chain",
+      "tags": [
+        "manufacturing",
+        "DLP",
+        "OT"
+      ],
+      "project": "complex-manufacturing",
+      "sources": [
+        "doc-pk-mfg"
+      ],
+      "body": "IT vs OT: Falcon and Cortex XDR agents are built for IT endpoints. Many PLCs and SCADA historians can't run an EDR agent (fixed function, unsupported OS, locked firmware). If OT is in scope, you need an OT-specific product (the research says both vendors have separate OT/ICS lines, not verified here) or a clearly disclosed IT-only scope. OT product fit has not been researched.\n\nDLP data shifts to engineering IP: CAD drawings, bills of materials, process recipes and supplier contract terms. Build fingerprint and classification rules around those file types, not PII patterns. The driver is commercial (protecting IP, export buyers' expectations under IEC 62443), since there is no bank-style breach-notification clock.\n\nSupply chain is the differentiator: risk runs through suppliers and OEMs, and both the draft Cybersecurity Act and IEC 62443 stress it.\n\nDiscovery questions: process or discrete manufacturer? Is OT in scope? Any non-public sector guidance?\nTry it: open \"Complex 2: Global manufacturer\" and look at the CAD designs gap.",
+      "created": "2026-12-03T07:50:00Z",
+      "createdBy": "SecSim (sample)"
     }
   ]
 }

@@ -12,7 +12,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
 - Step 4 (Block diagram laid out like the owner's three-channel slide, deployment diagram showing real cabling, slide added as example 4): **done.**
 - Tab 7 downloads the active project as a PDF or PowerPoint presentation. The attack replay includes a live two-lane readout and honours reduced-motion preferences.
-- Learning path (9 graded projects: 3 easy, 2 medium, 2 hard, 2 complex) and the Notes feature with 8 sample notes: **done.**
+- Learning path (9 graded projects: 3 easy, 2 medium, 2 hard, 2 complex) and the Notes feature with 19 sample notes (8 learning, 11 research): **done.**
 - Further simulator specifications are pending.
 
 ## Done
@@ -51,6 +51,11 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 3. Then your further specifications for the full simulation.
 
 ## Decisions (dated)
+- **2026-12-03:** Three research PDFs from the owner (air-gapped and hybrid architectures, Pakistani bank, Pakistani manufacturing) became 11 short notes (120 to 200 words each).
+  - **Notes, not catalog facts:** the documents are secondary desk research, so they went into Notes with their own status wording and a "Confirm before you quote" note.
+  - **Sources:** added as `kind: "document"` sources without a web link.
+  - **Links:** bank notes link to Complex 1, manufacturing notes to Complex 2.
+  - **Not ingested:** the pricing, ratings and vendor claims were not turned into product data or scenarios.
 - **2026-12-03:** The Projects page is one simple grid:
   - Same card format for projects (folder icon) and notes (book icon, "Note · linked project" subtitle).
   - No group headings, no level tags and no "Projects" heading.
@@ -159,6 +164,8 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-12-03:** Added 11 research notes summarising the three supplied PDFs, three `document` sources (no web link), validator and renderer support for them, and data-driven counts in the notes browser test (4 new checks).
+- **2026-12-03:** Added a search bar and an All, Projects or Notes filter on the Projects page, between the create buttons and the cards. Search covers titles, companies, owners, requirements, note text, tags and linked projects; creating something clears the search (12 new browser checks).
 - **2026-12-03:** Notes now have the same **Owner (created by)**, **Created on** and **Clear date** controls as projects, with a confirmation pop-up for clearing. New notes start as you with today's date. Cleared dates keep the card's place, persist after a reload and can be set again (8 new browser checks).
 - **2026-12-03:** Added **Clear date** next to Created on, with a confirmation pop-up. It hides the date on the card (the card shows only the owner) and keeps the card's place in the order. Cleared dates stay cleared after a reload, also for bundled projects; picking a date restores it (5 new browser checks).
 - **2026-12-03:** Project details gained editable **Owner (created by)** and **Created on** fields. Cards and ordering follow them, and the values persist (4 new browser checks).

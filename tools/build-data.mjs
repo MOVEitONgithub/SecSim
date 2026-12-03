@@ -15,6 +15,7 @@ const notes = read("data/notes.json");
 const errors = [];
 const STATUSES = new Set(["VERIFIED", "PARTIAL", "UNVERIFIED"]);
 const srcIds = new Set(Object.keys(catalog.sources));
+for (const [id, s] of Object.entries(catalog.sources)) if (!s.url && s.kind !== "document") errors.push(`source ${id}: needs a url, or kind "document"`);
 
 function checkFact(where, f) {
   if (!f) return;
