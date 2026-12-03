@@ -5,6 +5,20 @@
   "use strict";
   var KEY = "secsim_notes_v1";
   var DATA = window.SECSIM_DATA || {}, SAMPLES = (DATA.notes && DATA.notes.notes) || [], SOURCES = (DATA.catalog && DATA.catalog.sources) || {};
+  var markdown = window.markdownit && new window.markdownit({ html: false });
+  if (markdown) {
+    markdown.renderer.rules.link_open = function (tokens, i, options, env, renderer) {
+      tokens[i].attrSet("target", "_blank");
+      tokens[i].attrSet("rel", "noopener noreferrer");
+      return renderer.renderToken(tokens, i, options);
+    };
+    var renderImage = markdown.renderer.rules.image;
+    markdown.renderer.rules.image = function (tokens, i, options, env, renderer) {
+      tokens[i].attrSet("loading", "lazy");
+      tokens[i].attrSet("referrerpolicy", "no-referrer");
+      return renderImage(tokens, i, options, env, renderer);
+    };
+  }
 
   function load() { try { var s = JSON.parse(localStorage.getItem(KEY)); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch (_) { return {}; } }
   function store(next) { localStorage.setItem(KEY, JSON.stringify(next)); }
@@ -53,7 +67,10 @@
     '<div class="grid2"><label>Owner (created by)<input id="noteOwner" maxlength="80" placeholder="Who owns this note"></label>' +
     '<label>Created on<span class="note-link-row"><input type="date" id="noteDate"><button class="ghost small" type="button" id="noteClearDate" title="Hide the creation date on the note card">Clear date</button></span>' +
     '<span class="muted" id="noteDateHint" style="font-size:12px" hidden>No date: the card shows only the owner. Pick a date to show one again.</span></label></div>' +
-    '<label>Note<textarea id="noteBody" rows="12"></textarea></label><div class="note-sources" id="noteSources"></div>' +
+    '<label class="note-format">Format<select id="noteFormat"><option value="plain">Plain text</option><option value="markdown">Markdown</option></select></label>' +
+    '<div class="note-content"><label for="noteBody" class="note-editor">Note<textarea id="noteBody" rows="12"></textarea></label>' +
+    '<section id="notePreview" aria-labelledby="notePreviewTitle" hidden><h3 id="notePreviewTitle">Markdown preview</h3><div class="markdown-preview" id="noteRendered"></div></section></div>' +
+    '<div class="note-sources" id="noteSources"></div>' +
     '<p class="dialog-error" id="noteError" role="alert" hidden></p>' +
     '<div class="dialog-actions note-actions"><button class="danger-button" type="button" id="noteDelete">Delete note</button><span class="spacer"></span>' +
     '<button class="ghost" type="button" id="noteCancel">Cancel</button><button class="primary" type="submit">Save note</button></div>' +
@@ -62,6 +79,22 @@
   document.body.appendChild(dlg);
   function $(id) { return document.getElementById(id); }
   var editing = null, shownCreated = "", orderKey = "";
+  function renderPreview() {
+    if ($("notePreview").hidden) return;
+    var text = $("noteBody").value;
+    var preview = $("noteRendered");
+    if (!text.trim()) preview.textContent = "Your Markdown preview will appear here.";
+    else if (markdown) preview.innerHTML = markdown.render(text);
+    else preview.textContent = text;
+  }
+  function syncFormat() {
+    var enabled = $("noteFormat").value === "markdown";
+    $("notePreview").hidden = !enabled;
+    dlg.classList.toggle("note-with-preview", enabled);
+    renderPreview();
+  }
+  $("noteFormat").addEventListener("change", syncFormat);
+  $("noteBody").addEventListener("input", renderPreview);
 
   // The date field shows local calendar days. Changing the day keeps the time of day, so notes made
   // on the same day keep their relative order.
@@ -94,6 +127,8 @@
     $("noteTitle").value = n ? n.title : "";
     $("noteTags").value = n ? (n.tags || []).join(", ") : "";
     $("noteBody").value = n ? n.body : "";
+    $("noteFormat").value = n && n.format === "markdown" ? "markdown" : "plain";
+    syncFormat();
     $("noteProject").innerHTML = '<option value="">(none)</option>' + host().projects().map(function (p) {
       return '<option value="' + esc(p.id) + '"' + (n && n.project === p.id ? " selected" : "") + ">" + esc(p.name) + "</option>";
     }).join("");
@@ -120,7 +155,7 @@
     var saved = load(), base = editing ? byId(editing) : null;
     var id = editing || "note-" + Date.now().toString(36);
     var now = new Date().toISOString();
-    var note = { id: id, title: title, body: $("noteBody").value, project: $("noteProject").value || null,
+    var note = { id: id, title: title, body: $("noteBody").value, format: $("noteFormat").value, project: $("noteProject").value || null,
       tags: $("noteTags").value.split(",").map(function (t) { return t.trim(); }).filter(Boolean),
       sources: base && base.sources ? base.sources : [], updated: now,
       createdBy: $("noteOwner").value.trim() || host().user() };

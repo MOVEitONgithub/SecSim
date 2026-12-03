@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SecSim</title>
-<link rel="stylesheet" href="css/styles.css?v=20261203-workspace">
+<link rel="stylesheet" href="css/styles.css?v=20261203-settings">
 </head>
 <body>
 <canvas class="site-backdrop" data-architecture aria-hidden="true"></canvas>
 
 <section id="login">
-  <label class="theme-control login-theme">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option><option value="hacker">Hacker</option><option value="blueprint">Blueprint</option><option value="galactic-dark">Galactic Dark</option><option value="galactic-bright">Galactic Bright</option></select></label>
+  <button class="ghost settings-button login-settings" type="button" data-open-settings aria-label="Settings" title="Settings" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.7 2.6-2 .9-2.4-1.3-2 3.5 1.8 1.8v2.9l-1.8 1.8 2 3.5 2.4-1.3 2 .9.7 2.7h4l.7-2.7 2-.9 2.4 1.3 2-3.5-1.8-1.8v-2.9l1.8-1.8-2-3.5-2.4 1.3-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
   <div class="login-shell">
     <div class="login-brand">
       <h1 data-app-name>SecSim</h1>
@@ -21,8 +23,9 @@
       </figure>
     </div>
     <form class="card" id="loginForm" autocomplete="off">
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <button class="theme-egg" type="button" aria-label="Reveal theme Easter egg"></button>
     </div>
     <h2>Sign in</h2>
     <p class="login-description">Open your project workspace.</p>
@@ -42,13 +45,16 @@
 <section id="app" class="hidden">
   <header>
     <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
+        <button class="theme-egg" type="button" aria-label="Reveal theme Easter egg"></button>
       </div>
       <span data-app-name>SecSim</span>
     </div>
     <div class="hdr-right">
-      <label class="theme-control">Appearance <select data-theme-select></select></label>
+      <button class="ghost settings-button" type="button" data-open-settings aria-label="Settings" title="Settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.7 2.6-2 .9-2.4-1.3-2 3.5 1.8 1.8v2.9l-1.8 1.8 2 3.5 2.4-1.3 2 .9.7 2.7h4l.7-2.7 2-.9 2.4 1.3 2-3.5-1.8-1.8v-2.9l1.8-1.8-2-3.5-2.4 1.3-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
       <button class="ghost" id="projectsButton" type="button" hidden>Projects</button>
       <button class="ghost logout" id="logout" type="button">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m12-9h5a1 1 0 011 1v16a1 1 0 01-1 1h-5"/></svg>
@@ -105,6 +111,32 @@
     <div class="disclaimer" id="disclaimer"><b>Modelled, not measured.</b> Attack outcomes are a teaching model based on public vendor documentation. Real results depend on licences, configuration and tuning. Every fact shows its verification status: <span class="badge VERIFIED">VERIFIED</span> <span class="badge PARTIAL">PARTIAL</span> <span class="badge UNVERIFIED">UNVERIFIED</span>. The customer's current tools are generic categories with <span class="badge ASSUMED">ASSUMED</span> capabilities.</div>
   </footer>
 </section>
+
+<dialog class="app-dialog settings-dialog" id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <div class="settings-fields">
+    <label for="themeSetting">Theme</label>
+    <select id="themeSetting" autofocus>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+      <option value="hacker">Hacker</option>
+      <option value="blueprint">Blueprint</option>
+      <option value="galactic-dark">Galactic Dark</option>
+      <option value="galactic-bright">Galactic Bright</option>
+    </select>
+    <label class="settings-toggle">
+      <input type="checkbox" id="animationSetting">
+      <span>Theme animations <small>Animate backgrounds and decorative effects.</small></span>
+    </label>
+    <label class="settings-toggle">
+      <input type="checkbox" id="eggSetting">
+      <span>Easter eggs <small>Click the SecSim shield to reveal a theme surprise.</small></span>
+    </label>
+  </div>
+  <form class="dialog-actions" method="dialog">
+    <button class="primary" type="submit">Done</button>
+  </form>
+</dialog>
 
 <div class="sr-only" id="eventStatus" role="status" aria-atomic="true"></div>
 <div class="event-popup" id="eventPopup" hidden>
@@ -172,8 +204,9 @@
 <script src="js/vendor/jspdf.umd.min.js"></script>
 <script src="js/vendor/pptxgen.bundle.js"></script>
 <script src="js/report.js?v=20261203"></script>
-<script src="js/notes.js?v=20261203-workspace"></script>
-<script src="js/app.js?v=20261203-workspace"></script>
-<script src="js/appearance.js?v=20261203-workspace"></script>
+<script src="js/vendor/markdown-it.umd.min.js?v=15.0.3"></script>
+<script src="js/appearance.js?v=20261203-settings"></script>
+<script src="js/notes.js?v=20261203-settings"></script>
+<script src="js/app.js?v=20261203-settings"></script>
 </body>
 </html>

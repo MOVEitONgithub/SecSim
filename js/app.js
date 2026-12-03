@@ -12,24 +12,6 @@
   var PROJECTS_KEY = "secsim_projects_v1";
   var $ = function (id) { return document.getElementById(id); };
 
-  var themeSelectors = document.querySelectorAll("[data-theme-select]");
-  themeSelectors[1].innerHTML = themeSelectors[0].innerHTML;
-  function setTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    themeSelectors.forEach(function (select) { select.value = theme; });
-  }
-  var savedTheme;
-  try { savedTheme = localStorage.getItem("secsim_theme"); } catch (_) {}
-  var themeOptions = themeSelectors[0].options;
-  var hasSavedTheme = Array.from(themeOptions).some(function (option) { return option.value === savedTheme; });
-  setTheme(hasSavedTheme ? savedTheme : "dark");
-  themeSelectors.forEach(function (select) {
-    select.addEventListener("change", function () {
-      setTheme(select.value);
-      try { localStorage.setItem("secsim_theme", select.value); } catch (_) {}
-    });
-  });
-
   document.title = APP;
   document.querySelectorAll("[data-app-name]").forEach(function (el) { el.textContent = APP; });
   document.getElementById("who").textContent = USER;

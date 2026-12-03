@@ -92,7 +92,26 @@ await filter("project"); await search("zzzzqq");
 // Create a note.
 await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);
 check(await js(`document.querySelector('.note-dialog').open`), "New note opens the editor");
-await js(`document.getElementById('noteTitle').value='My test note'; document.getElementById('noteBody').value='Line one Line two'; document.getElementById('noteTags').value='test, demo';
+check(await js(`document.getElementById('noteFormat').value === 'plain' && document.getElementById('notePreview').hidden`), "New notes start in Plain text");
+check(await js(`(() => {
+  const format = document.getElementById('noteFormat');
+  const body = document.getElementById('noteBody');
+  const setFormat = (value) => { format.value = value; format.dispatchEvent(new Event('change')); };
+  setFormat('markdown');
+  const paragraph = String.fromCharCode(10, 10);
+  const image = '![Example diagram](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)';
+  body.value = '# Review' + paragraph + '**Line one** <span>Line two</span>' + paragraph + image;
+  body.dispatchEvent(new Event('input'));
+  const preview = document.getElementById('noteRendered');
+  if (preview.querySelector('h1')?.textContent !== 'Review' || !preview.querySelector('strong') ||
+      preview.querySelector('img')?.alt !== 'Example diagram' ||
+      preview.querySelector('span') || !preview.textContent.includes('<span>Line two</span>')) return false;
+  setFormat('plain');
+  if (!document.getElementById('notePreview').hidden || !body.value.startsWith('# Review')) return false;
+  setFormat('markdown');
+  return !document.getElementById('notePreview').hidden;
+})()`), "Markdown previews headings, emphasis, and images, keeps raw HTML as text, and preserves the draft when changing formats");
+await js(`document.getElementById('noteTitle').value='My test note'; document.getElementById('noteTags').value='test, demo';
   document.getElementById('noteProject').value='medium-law'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
 check((await count('[data-note]')) === NN + 1, "saving adds the note card, even though a search was active");
 check(await js(`document.getElementById('cardSearch').value === '' && document.getElementById('cardFilter').value === 'all'`), "creating a note clears the search and filter");
@@ -123,6 +142,13 @@ check((await count('[data-note="note-meeting"]')) === 0, "Confirm deletes the no
 await send("Page.reload"); await sleep(900);
 await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
 check((await count('[data-note]')) === NN + 1 && (await count('[data-note="note-meeting"]')) === 0 && (await count('[data-project^="custom-"]')) === 1, "notes and the new project persist after reload (2 notes added, 1 deleted)");
+check(await js(`(() => {
+  [...document.querySelectorAll('[data-note]')].find(button => button.querySelector('strong')?.textContent === 'My test note').click();
+  const retained = document.getElementById('noteFormat').value === 'markdown' &&
+    document.getElementById('noteRendered').querySelector('h1')?.textContent === 'Review';
+  document.getElementById('noteCancel').click();
+  return retained;
+})()`), "Saved Markdown notes reopen with their live preview");
 if (shotPath) {
   const m = await send("Page.getLayoutMetrics");
   const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(Math.ceil(m.result.cssContentSize.height), 6000), scale: 1 } });
