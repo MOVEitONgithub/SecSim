@@ -1,0 +1,69 @@
+{
+  "_note": "Sample learning notes shipped with SecSim. Users can edit or delete them in their browser; the originals stay here. Factual claims cite catalog source ids in `sources`.",
+  "notes": [
+    {
+      "id": "note-start",
+      "title": "Start here: how to work through a learning project",
+      "tags": ["learning path"],
+      "project": "easy-dental",
+      "sources": [],
+      "body": "1. Start with an Easy project and read the learning goal on its card.\n2. Customer requirements: read the description, servers, devices and current tools. Current tools are generic categories with ASSUMED capabilities.\n3. Products: open each proposed product and its sources (the [1] links).\n4. Diagrams: compare current and proposed. A red gap turns green only when a selected product provides a capability that closes it.\n5. Hardware check: red means a documented minimum is exceeded; amber means below recommended, or a co-location that is not documented.\n6. Attack simulation: play every scenario and watch for 'Already caught by the current architecture'.\n7. Traffic paths: check hairpins, latency, TLS inspection points and certificate pinning.\n\nThen move up: Easy, Medium, Hard, Complex."
+    },
+    {
+      "id": "note-badges",
+      "title": "Reading the verification badges",
+      "tags": ["accuracy"],
+      "project": null,
+      "sources": [],
+      "body": "VERIFIED: confirmed on the cited primary source on the access date shown.\nPARTIAL: part of the fact is confirmed; the note says which part is not.\nUNVERIFIED: could not be confirmed. Never present it as fact. Attack results leave these out unless you tick the box.\nASSUMED: a typical capability of a generic tool category (the customer's current tools). Confirm against the real product.\nMODEL: SecSim's own reasoning from your inputs, used in Traffic paths. Not a vendor claim.\n\nIn a client meeting, read the badge aloud with the fact. It builds trust."
+    },
+    {
+      "id": "note-hairpin",
+      "title": "What is a network hairpin?",
+      "tags": ["networking", "traffic paths"],
+      "project": "medium-remote",
+      "sources": ["ms-netprinciples"],
+      "body": "Microsoft describes a network hairpin as WAN or VPN traffic bound for a destination that is first sent to another intermediate location, such as a head office, and then back out. It adds latency and can send users to a distant endpoint.\n\nTypical cause: a full-tunnel VPN. Every web request from home goes to HQ, through the HQ firewall, and back out to the Internet.\n\nTry it: open Medium 2, go to Traffic paths, and look at 'Remote user to SaaS / Internet'. The turnaround point is marked with a hairpin icon. In the proposal, Prisma Access removes it."
+    },
+    {
+      "id": "note-pinning",
+      "title": "Certificate pinning in one minute",
+      "tags": ["TLS", "traffic paths"],
+      "project": "hard-health",
+      "sources": ["fp-pinned-apps", "pan-decrypt-excl", "cs-pinning", "pan-xdr-resources"],
+      "body": "Pinning is enforced by the client (the app or agent): it expects one specific certificate or key from the server.\n\nA device that decrypts TLS presents its own certificate instead, so a pinned app detects the mismatch and drops the connection. Inspection cannot be performed on that traffic.\n\nThe fix is a decryption exclusion at each inspection point on the path. Excluded traffic is not decrypted: policy still applies to the encrypted session, but its content is not inspected.\n\nExamples in the catalog:\n- CrowdStrike states it uses certificate pinning when updates are delivered to the Falcon sensor.\n- Palo Alto advises adding the Cortex XDR FQDNs to the SSL Decryption Exclusion list if the agent has trouble connecting. It does not say the agent pins."
+    },
+    {
+      "id": "note-open-gaps",
+      "title": "Why some gaps stay open (and that is fine)",
+      "tags": ["accuracy", "design"],
+      "project": "complex-bank",
+      "sources": ["owasp-bola"],
+      "body": "A gap stays red in the proposal for one of three reasons:\n1. It needs a code fix, not a product. Example: 'Checks identity, not ownership' at an API gateway is OWASP API1:2023 Broken Object Level Authorization. The API must check, in every function, that the logged-in user may act on the requested record.\n2. The product that could close it is only UNVERIFIED for that capability. Example: Cortex XDR lateral-movement detection.\n3. Nothing in the proposal addresses it. That is a scope decision you should say out loud.\n\nAn honest red gap is better than a green one you cannot defend."
+    },
+    {
+      "id": "note-names",
+      "title": "Product names change: check before the meeting",
+      "tags": ["vendors"],
+      "project": null,
+      "sources": ["fp-dsc", "fp-sse-admin", "cs-endpoint", "cs-identity"],
+      "body": "- Forcepoint ONE is now Forcepoint Data Security Cloud. Its endpoint agent is called the SmartEdge Agent.\n- CrowdStrike's EDR is marketed as Falcon Insight XDR.\n- CrowdStrike Falcon Identity Protection sits under Next-Gen Identity Security.\n\nVendors rename products often. Check the vendor's own product page shortly before you present."
+    },
+    {
+      "id": "note-law-hardware",
+      "title": "Medium 1 study note: why is ESX-01 amber, not red?",
+      "tags": ["hardware check"],
+      "project": "medium-law",
+      "sources": ["fp-dlp-sysreq"],
+      "body": "ESX-01 has 16 spare cores and hosts two Forcepoint DLP VMs.\n- Summed minimum: management server 4 + protector 8 = 12 cores. 12 is less than 16, so it fits.\n- Summed recommended: 8 + 16 = 24 cores. 24 is more than 16, so the result is amber: below recommended.\n\nThe protector's RAM shows '?' because Forcepoint's own table lists two different memory rows, so SecSim stores it as unknown instead of guessing.\n\nQuestion to try: what is the smallest host that would turn ESX-01 green?"
+    },
+    {
+      "id": "note-meeting",
+      "title": "Client meeting checklist (sample)",
+      "tags": ["consulting"],
+      "project": null,
+      "sources": [],
+      "body": "Before:\n- Replace the generic current tools with the customer's real products and licences.\n- Replace the latency defaults with measured round-trip times (ping or traceroute).\n- For every UNVERIFIED hardware figure, ask the vendor or partner for sizing.\n\nDuring:\n- Say 'modelled, not measured' when you show the attack simulation.\n- Show the gaps that stay open, and why.\n\nAfter:\n- Export the project (PDF or PowerPoint) and add the open questions."
+    }
+  ]
+}

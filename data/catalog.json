@@ -153,7 +153,7 @@
         {
           "id": "dsc-connector", "name": "ZTNA connector (VM next to private apps)", "placement": "onprem", "zone": "internal",
           "role": { "text": "VM deployed near private applications. OVA on VMware ESXi 6.0+, or an AWS EC2 script on RHEL 7.9/8.9/9.3. At least 2 for redundancy.", "status": "VERIFIED", "sources": ["fp-sse-ztna-ova"] },
-          "hw": { "min": { "cpu": 4, "ramGB": 4, "diskGB": 10 }, "rec": { "cpu": 4, "ramGB": 16, "diskGB": 10 }, "os": ["VMware ESXi", "AWS", "Red Hat Enterprise Linux"], "status": "VERIFIED", "sources": ["fp-sse-ztna-ova"], "note": "Minimum: 4 cores (Xeon E5 class), 4 GB, 10 GB, 1 NIC. The same page's sizing note says 4 CPUs + 16 GB delivers 2 Gbps sustained and 2500 active connections; stored here as 'recommended'." }
+          "hw": { "min": { "cpu": 4, "ramGB": 4, "diskGB": 10 }, "rec": { "cpu": 4, "ramGB": 16, "diskGB": 10 }, "os": ["VMware ESXi", "AWS"], "status": "VERIFIED", "sources": ["fp-sse-ztna-ova"], "note": "Documented platforms: OVA on VMware ESXi 6.0+, or a deployment script on AWS EC2 (RHEL 7.9, 8.9 or 9.3 AMIs). Minimum: 4 cores (Xeon E5 class), 4 GB, 10 GB, 1 NIC. The same page's sizing note says 4 CPUs + 16 GB delivers 2 Gbps sustained and 2500 active connections; stored here as 'recommended'." }
         },
         {
           "id": "dsc-agent", "name": "SmartEdge Agent (endpoint)", "placement": "endpoint", "zone": "endpoint",

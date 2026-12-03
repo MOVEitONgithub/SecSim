@@ -106,6 +106,24 @@ for (const ex of examples.examples) {
     assert(it("srv-WAF-01").chips.some((c) => c.id === "tool-0"), "channels: WAF tool shown on WAF-01");
   }
 
+  // Learning projects: each level teaches what its card promises.
+  const lv = ex.level, nProd = ex.proposed.products.length, gapsOpen = M.blockModel(st, catalog, "proposed").blocks.filter((b) => b.gap && b.gapState !== "addressed").length;
+  assert(["easy", "medium", "hard", "complex", "case"].includes(lv), `${ex.id}: level must be set`);
+  if (lv === "easy") assert(nProd === 1 && gapsOpen === 0, `${ex.id}: easy = one product, every gap closes`);
+  if (lv === "complex") assert(nProd >= 5 && ex.logical.rows.length >= 5, `${ex.id}: complex = 5+ products and 5+ channels`);
+  if (lv !== "case") assert(typeof ex.goal === "string" && ex.goal.length > 20, `${ex.id}: learning goal needed`);
+  const hostWorst = (n) => (hw.hosts.find((h) => h.server.name === n) || {}).worst;
+  if (ex.id === "medium-law") assert(hostWorst("ESX-01") === "below-rec", "medium-law: ESX-01 should be amber (below recommended)");
+  if (ex.id === "medium-remote") {
+    assert(fl("current", "remote-saas").hairpin && !fl("proposed", "remote-saas").hairpin, "medium-remote: Prisma Access removes the VPN hairpin");
+  }
+  if (ex.id === "hard-logistics") assert(hostWorst("ESX-01") === "exceeds" && hostWorst("UTIL-01") === "exceeds", "hard-logistics: Panorama and Broker VM placements must fail");
+  if (ex.id === "hard-health") {
+    assert(fl("proposed", "office-dc").hairpin, "hard-health: SmartEdge private-network hairpin");
+    assert(hostWorst("HV-01") === "exceeds", "hard-health: ZTNA connector on Hyper-V must be flagged");
+    assert(T.proposed.pinning.some((q) => q.entry.id === "cs-sensor"), "hard-health: Falcon pinning entry expected");
+  }
+
   if (ex.id === "onprem") assert(hw.hosts.find((h) => h.server.name === "ESX-02").worst === "exceeds", "onprem: ESX-02 should be flagged as exceeding");
   if (ex.id === "hybrid") assert(out.ransomware.cur.verdict.kind === "blocked", "hybrid: current EDR should already block ransomware");
 }

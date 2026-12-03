@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const out = process.argv[2] || join(tmpdir(), "secsim-shots");
+const quick = process.argv.includes("--quick");
+const out = process.argv.filter((a) => !a.startsWith("--"))[2] || join(tmpdir(), "secsim-shots");
 mkdirSync(out, { recursive: true });
 const candidates = [process.env.CHROME, "C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
   "/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].filter(Boolean);
@@ -90,7 +91,7 @@ for (const ex of examples) {
   await evalJs(`document.querySelector('[data-tab="attack"]').click()`);
   await sleep(200);
   const scen = await evalJs(`Array.from(document.querySelectorAll('[data-scen]')).map(b=>b.dataset.scen)`);
-  for (const s of scen) {
+  for (const s of quick ? scen.slice(0, 1) : scen) {
     await evalJs(`document.querySelector('[data-scen="${s}"]').click()`);
     await sleep(100);
     await evalJs(`document.getElementById('play').click()`);

@@ -1,6 +1,6 @@
 # SecSim: Project Status
 
-_Last updated: 2026-11-27 (project reports and attack replay)_
+_Last updated: 2026-12-03 (learning path and notes)_
 
 ## Goal and scope
 A free, open-source tool for teaching and client presentations. You enter a customer's infrastructure, compare current vs proposed security architectures (Forcepoint, Palo Alto Networks, CrowdStrike) as diagrams, check the documented hardware prerequisites, and replay attack scenarios. Accuracy first: every product fact is sourced and labelled VERIFIED, PARTIAL or UNVERIFIED.
@@ -12,6 +12,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
 - Step 4 (Block diagram laid out like the owner's three-channel slide, deployment diagram showing real cabling, slide added as example 4): **done.**
 - Tab 7 downloads the active project as a PDF or PowerPoint presentation. The attack replay includes a live two-lane readout and honours reduced-motion preferences.
+- Learning path (9 graded projects: 3 easy, 2 medium, 2 hard, 2 complex) and the Notes feature with 8 sample notes: **done.**
 - Further simulator specifications are pending.
 
 ## Done
@@ -50,6 +51,17 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 3. Then your further specifications for the full simulation.
 
 ## Decisions (dated)
+- **2026-12-03:** The learning path is graded by what each level teaches:
+  - **Easy:** one product, every gap closes.
+  - **Medium:** two products, hardware amber, a hairpin.
+  - **Hard:** broken plans to fix, pinning, UNVERIFIED evidence.
+  - **Complex:** five or more products and five or more channels, with honest open gaps.
+
+  `tools/test-model.mjs` asserts these properties per level, so later catalog edits cannot silently break a lesson. The four earlier examples are kept as "Case studies".
+- **2026-12-03:** Notes are stored per browser (`secsim_notes_v1`, with `null` hiding a deleted sample), like projects. Sample notes live in `data/notes.json` and are bundled.
+  - Every factual statement in a sample note cites catalog source ids.
+  - Process advice (the meeting checklist) carries no sources.
+- **2026-12-03:** Catalog correction: the Forcepoint ZTNA connector's documented platforms are the ESXi OVA and the AWS EC2 deployment script. RHEL was listed as a standalone platform before, which overstated support. Hyper-V placement is now flagged.
 - **2026-11-27:** Plain HTML/CSS/JS with no build step (as you specified). Streamlit was not considered necessary.
 - **2026-11-27:** The catalog stays in `data/catalog.json`. Browsers block `fetch()` of local files over `file://`, so `tools/build-data.mjs` validates the JSON and generates `data/bundle.js`, which the page loads. JSON remains the source of truth.
 - **2026-11-27:** The proposed lane **keeps all current tools** unless marked "Retired". This keeps comparisons fair: the proposal can never look better simply because existing controls were dropped.
@@ -75,6 +87,8 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Forcepoint DLP docs are at **10.4**. The management server is Windows Server 2016/2019/2022. SQL Server Standard/Enterprise **cannot** reside on the management server; SQL Express can.
 
 ## Open questions for you
+- Learning path: should each project also get a short quiz (for example "Why is ESX-01 amber?") with answers revealed on click? The Medium 1 study note shows the format.
+- The AI assistant lives on the `chatbot` branch. When it is merged, should it also be able to create and edit notes?
 1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
 2. Do you want named vendor products as "current tools" (for example "Customer already has Palo Alto NGFW"), or keep generic categories?
 3. Do you have a Forcepoint, Palo Alto or CrowdStrike support login? Several gaps (Falcon sensor sizing, the DLP Certified Product Matrix) are behind vendor logins.
@@ -139,6 +153,12 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-12-03:** Learning path and notes:
+  - 9 graded fictional projects with goals and channel layouts; the Projects page is grouped Easy, Medium, Hard, Complex, Case studies and My projects.
+  - New note card, note editor and confirmation, 8 sample notes (`data/notes.json`, bundled and validated), and `js/notes.js`.
+  - New `tools/smoke-notes.mjs` (16 browser checks) and a `--quick` option for `smoke-browser.mjs`.
+  - ZTNA connector platform correction.
+  - Fixed a bug found by the test: a `data-note` attribute on the delete dialog made Cancel open the editor.
 - **2026-11-27:** Added offline project reports in tab 7 and an outcome-coloured attack replay with per-step progress.
 - **2026-11-27:** Step 4:
   - New slide-style block-diagram renderer (`renderLogical`) and channel-layout model (`logicalModel`) with gap resolution.

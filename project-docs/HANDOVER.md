@@ -1,6 +1,6 @@
 # SecSim: Handover for the next model or session
 
-_Last updated: 2026-11-27, project exports and attack replay. Read this, then `PROJECT_STATUS.md`._
+_Last updated: 2026-12-03, learning path and notes. Read this, then `PROJECT_STATUS.md`._
 
 ## Purpose and owner preferences
 SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
@@ -26,7 +26,9 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 | `js/report.js` | Builds paginated reports from a snapshot of the active project, using the model and SVG renderers. `js/vendor/` contains pinned jsPDF 4.2.0 and PptxGenJS 4.0.1 bundles and licenses for offline downloads. |
 | `js/app.js` | Login, state (`secsim_state_v1`), appearance preference (`secsim_theme`), eight tab renderers (including `renderExport`), and the attack and path animation timelines. |
 | `data/catalog.json` | **Source of truth** for products, components, hardware, ports, capabilities, sources, generic categories and scenarios. |
-| `data/examples.json` | Three fictional example companies (`onprem`, `hybrid`, `cloud`). |
+| `data/examples.json` | 13 fictional projects: 9 learning projects (`easy-*`, `medium-*`, `hard-*`, `complex-*`, with `level` and `goal`) and 4 case studies (`onprem`, `hybrid`, `cloud`, `channels`, with `level: "case"`). |
+| `data/notes.json` | 8 sample learning notes `{id,title,body,tags,project,sources}`, bundled into `data/bundle.js`. |
+| `js/notes.js` | Notes on the Projects page: storage (`secsim_notes_v1`), cards, editor dialog, delete confirmation. API: `SecSimNotes.attach({container, projects, openProject})`. |
 | `data/bundle.js` | GENERATED from the two JSON files; never edit by hand. |
 | `tools/build-data.mjs` | Validates the JSON and writes the bundle. |
 | `tools/test-model.mjs` | Runs examples × scenarios plus the hardware check, with assertions. |
@@ -70,6 +72,10 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet`, `endpoints` and `remote-users` (drawn when `remoteUsers` is true). The animation targets `provider.nodeId`, falling back to the zone.
 
 ## Exact state
+- **Learning path and notes (2026-12-03):**
+  - `showProjects()` renders a create row (New project, New note), then groups by `example.level` (`LEVELS` in `app.js`), then "My projects" and the notes grid.
+  - Tests assert the level rules: easy = 1 product and no open gaps; complex = 5+ products and 5+ channels; specific lessons for `medium-law`, `medium-remote`, `hard-logistics` and `hard-health`.
+  - The AI assistant is on the separate `chatbot` branch. Merging it will touch `showProjects` (the `secsim:view` event) and `index.html` script tags; keep both features.
 - **Project details:** Customer requirements stores `customer.projectName` and `customer.description` alongside the existing company field. Bundled projects start with their scenario title and requirements text. Older saves populate missing fields on open, preserving company names and existing architecture data.
 - **Project deletion:** Each project card has a trash button. A themed modal names the project and requires confirmation. Cancel or Escape leaves it in place. Deleted examples are stored as null entries in `secsim_projects_v1` so the bundled data does not repopulate their cards. A failed storage write leaves the project in place and shows an error in the dialog.
 - **Project navigation:** Login opens the project picker. The example cards and the dashed **New project** card open Customer requirements. **Projects** returns to the picker. The modelling notice closes the signed-in page.
@@ -88,11 +94,14 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 ```
 node tools/build-data.mjs              # validate + regenerate data/bundle.js (run after any JSON edit)
 node tools/test-model.mjs [--verbose]  # model tests with fairness assertions
-node tools/smoke-browser.mjs <outdir>  # headless browser run + screenshots (needs Chrome or Edge)
+node tools/smoke-browser.mjs <outdir> [--quick]  # headless browser run + screenshots; --quick plays one scenario per project
+node tools/smoke-notes.mjs [shot.png]  # Projects page levels + notes (create, edit, cancel/confirm delete, persistence)
 ```
 Open `index.html` directly to use the app (login `admin`/`admin`).
 
 ## Gotchas and dead ends
+- Notes: never put a `data-note` attribute on anything except note cards. The document-level click handler opens the editor for the closest `[data-note]`; this bug happened once.
+- Changing a learning project's products or catalog capabilities can break its lesson. Run `node tools/test-model.mjs`, which checks each level's promise.
 - Step 4 honesty points:
   - Prisma AIRS is PARTIAL. Docs name prompt injection, data leakage and insecure output, and describe an instance "within your cloud environment"; reply inspection and on-prem coverage are not confirmed.
   - The BOLA gap (OWASP API1:2023) must stay open unless a product is verified to enforce object-level authorization; the fix is in code.

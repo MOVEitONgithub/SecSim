@@ -17,7 +17,9 @@
   }
   var savedTheme;
   try { savedTheme = localStorage.getItem("secsim_theme"); } catch (_) {}
-  setTheme(savedTheme === "light" ? "light" : "dark");
+  var themeOptions = document.querySelector("[data-theme-select]").options;
+  var hasSavedTheme = Array.from(themeOptions).some(function (option) { return option.value === savedTheme; });
+  setTheme(hasSavedTheme ? savedTheme : "dark");
   document.querySelectorAll("[data-theme-select]").forEach(function (select) {
     select.addEventListener("change", function () {
       setTheme(select.value);
@@ -176,22 +178,40 @@
       $("projectCards").innerHTML = '<p>Data bundle not found. Run <code>node tools/build-data.mjs</code> and reload.</p>';
       return;
     }
-    var cards = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
-      var customer = projects[ex.id] ? projects[ex.id].customer : ex;
-      return projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company);
-    });
-    Object.keys(projects).filter(function (id) { return !EX.some(function (ex) { return ex.id === id; }); }).forEach(function (id) {
-      var customer = projects[id].customer;
-      cards.push(projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company));
-    });
-    $("projectCards").innerHTML = cards.join("") +
-      '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>';
+    renderCards();
     window.scrollTo(0, 0);
     $("welcome").focus();
   }
-  function projectCard(id, name, company) {
+  // Centered create buttons, then one grid: project cards followed by note cards (no groups, no headings).
+  function renderCards() {
+    var html = '<div class="create-row">' +
+      '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>' +
+      '<button class="project-card new-project" type="button" data-note-new="1"><span class="project-plus" aria-hidden="true">+</span><strong>New note</strong></button></div>';
+    var cards = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
+      var customer = projects[ex.id] ? projects[ex.id].customer : ex;
+      return projectCard(ex.id, customer.projectName ?? defaultProjectName(ex), customer.company, ex.goal);
+    });
+    Object.keys(projects).filter(function (id) { return projects[id] && !EX.some(function (ex) { return ex.id === id; }); }).forEach(function (id) {
+      var customer = projects[id].customer;
+      cards.push(projectCard(id, customer.projectName ?? (customer.company || defaultProjectName()), customer.company));
+    });
+    if (window.SecSimNotes) cards = cards.concat(window.SecSimNotes.cards(listProjects()));
+    $("projectCards").innerHTML = html + '<div class="project-grid">' + cards.join("") + "</div>";
+  }
+  window.SecSimNotesHost = { refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); } };
+  function listProjects() {
+    var out = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
+      return { id: ex.id, name: (projects[ex.id] && projects[ex.id].customer.projectName) || defaultProjectName(ex) };
+    });
+    Object.keys(projects).forEach(function (id) {
+      if (projects[id] && !EX.some(function (ex) { return ex.id === id; })) out.push({ id: id, name: projects[id].customer.projectName || projects[id].customer.company || "Untitled project" });
+    });
+    return out;
+  }
+  var FOLDER = '<svg class="card-icon" viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="22" height="15" rx="2"/><path d="M8 7V4a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4"/></svg>';
+  function projectCard(id, name, company, goal) {
     var title = esc(name || "Untitled project");
-    return '<div class="project-tile"><button class="project-card" type="button" data-project="' + esc(id) + '"><strong>' +
+    return '<div class="project-tile"><button class="project-card" type="button" data-project="' + esc(id) + '"' + (goal ? ' title="' + esc("Learning goal: " + goal) + '"' : "") + ">" + FOLDER + "<strong>" +
       title + '</strong><span>' + esc(company || "Company name pending") + '</span></button>' +
       '<button class="ghost project-delete" type="button" data-delete-project="' + esc(id) + '" aria-label="Delete ' + title + '">' +
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';

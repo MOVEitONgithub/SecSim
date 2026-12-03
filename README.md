@@ -56,7 +56,22 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
 
 - **Projects:** The welcome page opens after sign-in. Open an example or choose **New project** to start blank. Use **Projects** in the header to switch. Each project autosaves in the browser, and **Save project** shows whether the save succeeded. Use the trash button on a card to delete it after confirming in the themed dialog.
 - **Appearance:** The security-console theme opens in dark mode with mint accents, a grid backdrop and a radar-inspired sign-in screen. Switch to Light from the login page or app header. Your browser remembers the choice.
-- **Example project cards**, all fictional:
+- **Learning path (Projects page)**: 9 graded practice projects, all fictional. Each card shows its level and a learning goal.
+  - **Easy 1 Corner Dental Clinic:** EDR over antivirus, and USB control.
+  - **Easy 2 Blue Fern Cafés:** cloud web gateway and CASB with no servers.
+  - **Easy 3 Hilltop Primary School:** NGFW URL filtering and file analysis.
+  - **Medium 1 Riverside Law Partners:** email and USB DLP, with an amber hardware result.
+  - **Medium 2 Northstar Remote Accounting:** a VPN hairpin removed by Prisma Access and ZTNA.
+  - **Hard 1 Granite Logistics Group:** a failing hardware plan to fix, and the UNVERIFIED toggle.
+  - **Hard 2 Medisphere Clinics Network:** certificate pinning, the SmartEdge private-network hairpin, and a connector on an undocumented hypervisor.
+  - **Complex 1 Atlas Digital Bank:** five channels, an AI assistant and an API, keeping the EDR that works, and gaps no product closes.
+  - **Complex 2 Orbital Manufacturing Group:** multi-site and multi-cloud, five DLP components, and gaps left open by UNVERIFIED evidence.
+- **Notes**:
+  - A **New note** card sits next to **New project**. Notes have a title, a linked project, tags and free text, and are saved in your browser.
+  - Click a note to edit it. Deleting always asks for confirmation.
+  - 8 sample learning notes ship with the app (start here, badges, hairpins, certificate pinning, open gaps, product renames, a hardware study note, a meeting checklist). Factual notes link to their sources.
+  - Editing a sample marks it "Sample (edited)".
+- **Case studies** (also fictional):
   1. *Fully on-premises* manufacturer: Palo Alto NGFW + Panorama, Forcepoint DLP, Cortex XDR. One host is deliberately undersized, so the hardware check shows a warning.
   2. *Hybrid* logistics firm: Prisma Access (with ZTNA, the VPN is retired), Palo Alto SaaS Security, Forcepoint DLP, CrowdStrike Falcon and Identity Protection. Its existing EDR already stops ransomware, and the tool says so.
   3. *Fully cloud* startup: Forcepoint Data Security Cloud (SWG, CASB, ZTNA), CrowdStrike Falcon and Identity Protection.

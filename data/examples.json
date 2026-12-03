@@ -2,6 +2,2776 @@
   "_note": "Fictional example companies for teaching. Any resemblance to real organisations is coincidental. Proposed architectures are illustrative starting points, not vendor-approved designs.",
   "examples": [
     {
+      "id": "easy-dental",
+      "level": "easy",
+      "label": "Easy 1: Dental clinic endpoint protection",
+      "company": "Corner Dental Clinic (fictional)",
+      "goal": "See what EDR adds over signature antivirus, and how one product can close two gaps.",
+      "story": "A 12-person dental clinic with one office. Reception and surgery PCs run signature antivirus, patient records sit on one Windows server, and X-ray images are moved between the imaging PC and the records server on USB sticks.",
+      "teachingNote": "Start in Diagrams: both red gaps turn green with CrowdStrike Falcon (EDR, and Device Control for USB). Then play the ransomware scenario: the current antivirus only 'possibly' catches it. Nothing needs on-prem hardware: Falcon is managed from the cloud.",
+      "zones": [
+        "internet",
+        "internal"
+      ],
+      "servers": [
+        {
+          "name": "PMS-01",
+          "role": "Practice management and patient records",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 1000,
+          "os": "Windows Server 2022",
+          "switch": "Office switch"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Office firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "Office switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Office firewall"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Office firewall (stateful)",
+          "category": "firewall",
+          "host": "Office firewall"
+        },
+        {
+          "name": "Signature antivirus",
+          "category": "antivirus"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "office",
+            "label": "Office network",
+            "tone": "internal"
+          },
+          {
+            "key": "records",
+            "label": "Patient records",
+            "tone": "data"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "office",
+          "dmz": "office",
+          "internal": "office",
+          "endpoint": "office",
+          "cloud": "external"
+        },
+        "rows": [
+          "Web and email",
+          "X-ray transfer"
+        ],
+        "blocks": [
+          {
+            "id": "inet",
+            "label": "Internet (web and email)",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ]
+          },
+          {
+            "id": "fw",
+            "label": "Office firewall",
+            "col": "office",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "net-p1"
+            ]
+          },
+          {
+            "id": "pcs",
+            "label": "Reception and surgery PCs",
+            "col": "office",
+            "row": 0,
+            "slot": 1,
+            "refs": [
+              "endpoints",
+              "tool-1"
+            ],
+            "gap": {
+              "text": "Signature antivirus only, no EDR",
+              "caps": [
+                "edr-detect"
+              ]
+            }
+          },
+          {
+            "id": "pms",
+            "label": "Patient records (PMS-01)",
+            "col": "records",
+            "row": 0,
+            "refs": [
+              "srv-PMS-01",
+              "servers-internal"
+            ]
+          },
+          {
+            "id": "xray",
+            "label": "Imaging PC and USB sticks",
+            "col": "office",
+            "row": 1,
+            "slot": 1,
+            "gap": {
+              "text": "USB sticks move X-rays freely",
+              "caps": [
+                "usb-control"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "inet",
+            "fw"
+          ],
+          [
+            "fw",
+            "pcs"
+          ],
+          [
+            "pcs",
+            "pms"
+          ],
+          [
+            "xray",
+            "pms"
+          ]
+        ],
+        "caption": "Row 1 is everyday web and email use, row 2 the X-ray transfer by USB. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "cs-falcon"
+        ],
+        "components": {
+          "cs-falcon": [
+            "cs-cloud",
+            "cs-sensor"
+          ]
+        },
+        "placement": {}
+      }
+    },
+    {
+      "id": "easy-cafe",
+      "level": "easy",
+      "label": "Easy 2: Café chain safe browsing",
+      "company": "Blue Fern Cafés (fictional)",
+      "goal": "Learn what a cloud web gateway and a CASB do for a business with no servers of its own.",
+      "story": "A small café chain. Each café has a router with a built-in firewall, a switch, staff laptops and card terminals. The point-of-sale system is a SaaS service. Staff browse freely, and nobody knows which file-sharing apps are in use.",
+      "teachingNote": "No servers, so the hardware check is empty. That is the point: everything here is cloud-delivered. Notice that URL filtering by the cloud gateway is PARTIAL in the catalog (web filtering is verified; a phishing category was not read), while shadow-IT discovery is VERIFIED.",
+      "zones": [
+        "internet",
+        "internal"
+      ],
+      "servers": [],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Café switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "ISP router"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Router built-in firewall",
+          "category": "firewall",
+          "host": "ISP router"
+        },
+        {
+          "name": "Built-in OS antivirus",
+          "category": "antivirus"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External (websites and SaaS)",
+            "tone": "internet"
+          },
+          {
+            "key": "edge",
+            "label": "Edge",
+            "tone": "perimeter"
+          },
+          {
+            "key": "cafe",
+            "label": "Café network",
+            "tone": "internal"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "edge",
+          "dmz": "edge",
+          "internal": "cafe",
+          "endpoint": "cafe",
+          "cloud": "external"
+        },
+        "rows": [
+          "Staff web browsing",
+          "Point of sale",
+          "File sharing"
+        ],
+        "blocks": [
+          {
+            "id": "web",
+            "label": "Websites",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ],
+            "gap": {
+              "text": "No URL or phishing filtering",
+              "caps": [
+                "url-block-phishing"
+              ]
+            }
+          },
+          {
+            "id": "rtr",
+            "label": "ISP router (built-in firewall)",
+            "col": "edge",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "net-p0"
+            ]
+          },
+          {
+            "id": "staff",
+            "label": "Staff laptops",
+            "col": "cafe",
+            "row": 0,
+            "refs": [
+              "endpoints",
+              "tool-1"
+            ]
+          },
+          {
+            "id": "possaas",
+            "label": "POS service (SaaS)",
+            "col": "external",
+            "row": 1
+          },
+          {
+            "id": "pos",
+            "label": "Card terminals",
+            "col": "cafe",
+            "row": 1
+          },
+          {
+            "id": "share",
+            "label": "Unapproved file-sharing apps",
+            "col": "external",
+            "row": 2,
+            "gap": {
+              "text": "Nobody knows which SaaS apps are in use",
+              "caps": [
+                "saas-discover"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "staff",
+            "rtr"
+          ],
+          [
+            "rtr",
+            "web"
+          ],
+          [
+            "pos",
+            "rtr"
+          ],
+          [
+            "rtr",
+            "possaas"
+          ],
+          [
+            "staff",
+            "share"
+          ]
+        ],
+        "caption": "Row 1 is staff browsing, row 2 the card terminals, row 3 unapproved file sharing. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "fp-dsc"
+        ],
+        "components": {
+          "fp-dsc": [
+            "dsc-swg",
+            "dsc-casb",
+            "dsc-agent"
+          ]
+        },
+        "placement": {}
+      }
+    },
+    {
+      "id": "easy-school",
+      "level": "easy",
+      "label": "Easy 3: School web safety at the firewall",
+      "company": "Hilltop Primary School (fictional)",
+      "goal": "See how a next-generation firewall adds URL filtering and file analysis at the perimeter (both need subscriptions).",
+      "story": "A primary school with one building. Classroom and staff PCs reach the Internet through a basic stateful firewall. Downloads and email attachments are not scanned before they reach the PCs. One Windows server holds admin records.",
+      "teachingNote": "Only the PA-Series hardware firewall is selected; this exercise leaves Panorama out to keep it to one device. Open the product and read the capability notes: URL filtering and file analysis need the Advanced URL Filtering and Advanced WildFire subscriptions.",
+      "zones": [
+        "internet",
+        "internal"
+      ],
+      "servers": [
+        {
+          "name": "ADMIN-01",
+          "role": "School admin and records",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 500,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "School firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "School firewall"
+        },
+        {
+          "name": "Classroom switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Basic stateful firewall",
+          "category": "firewall",
+          "host": "School firewall"
+        },
+        {
+          "name": "Signature antivirus",
+          "category": "antivirus"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "perimeter",
+            "label": "Perimeter",
+            "tone": "perimeter"
+          },
+          {
+            "key": "school",
+            "label": "School network",
+            "tone": "internal"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "perimeter",
+          "dmz": "perimeter",
+          "internal": "school",
+          "endpoint": "school",
+          "cloud": "external"
+        },
+        "rows": [
+          "Classroom web",
+          "Downloads and attachments"
+        ],
+        "blocks": [
+          {
+            "id": "web",
+            "label": "Websites",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ]
+          },
+          {
+            "id": "fw",
+            "label": "School firewall",
+            "col": "perimeter",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "net-p1"
+            ],
+            "gap": {
+              "text": "No URL or phishing filtering",
+              "caps": [
+                "url-block-phishing"
+              ]
+            }
+          },
+          {
+            "id": "class",
+            "label": "Classroom PCs",
+            "col": "school",
+            "row": 0,
+            "refs": [
+              "endpoints",
+              "tool-1"
+            ]
+          },
+          {
+            "id": "files",
+            "label": "Downloads and email attachments",
+            "col": "external",
+            "row": 1
+          },
+          {
+            "id": "scan",
+            "label": "Download path",
+            "col": "perimeter",
+            "row": 1,
+            "gap": {
+              "text": "Files not analysed for malware",
+              "caps": [
+                "file-sandbox"
+              ]
+            }
+          },
+          {
+            "id": "staff",
+            "label": "Staff PCs",
+            "col": "school",
+            "row": 1
+          },
+          {
+            "id": "admin",
+            "label": "Admin records (ADMIN-01)",
+            "col": "school",
+            "row": 1,
+            "slot": 1,
+            "refs": [
+              "srv-ADMIN-01",
+              "servers-internal"
+            ]
+          }
+        ],
+        "links": [
+          [
+            "class",
+            "fw"
+          ],
+          [
+            "fw",
+            "web"
+          ],
+          [
+            "files",
+            "scan"
+          ],
+          [
+            "scan",
+            "staff"
+          ],
+          [
+            "staff",
+            "admin"
+          ]
+        ],
+        "caption": "Row 1 is classroom browsing, row 2 downloads and attachments. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "pan-ngfw"
+        ],
+        "components": {
+          "pan-ngfw": [
+            "pan-pa"
+          ]
+        },
+        "placement": {}
+      }
+    },
+    {
+      "id": "medium-law",
+      "level": "medium",
+      "label": "Medium 1: Law firm data-loss prevention",
+      "company": "Riverside Law Partners (fictional)",
+      "goal": "Close email and USB data-loss gaps with Forcepoint DLP, add EDR, and read an amber 'below recommended' hardware result.",
+      "story": "A 60-person law firm. Client documents live on a document-management server; email passes a DMZ relay with an inbound spam filter. Lawyers' laptops run signature antivirus. Partners worry about client files leaving by email or USB.",
+      "teachingNote": "Hardware check: ESX-01 is amber, not red. The summed minimum (12 cores) fits its 16 cores, but the summed recommended size (24 cores) does not. Also notice that the protector's RAM is unknown because Forcepoint's own table is inconsistent.",
+      "zones": [
+        "internet",
+        "dmz",
+        "internal"
+      ],
+      "servers": [
+        {
+          "name": "MAILGW-01",
+          "role": "Mail relay",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 8,
+          "diskGB": 200,
+          "os": "Ubuntu 22.04",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "MAIL-01",
+          "role": "Mail server",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 1000,
+          "os": "Windows Server 2019",
+          "switch": "Core switch"
+        },
+        {
+          "name": "DOCS-01",
+          "role": "Document management (client files)",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 4000,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "DC-01",
+          "role": "Active Directory",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "ESX-01",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 1500,
+          "os": "VMware ESXi 8.0",
+          "switch": "Core switch"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Edge firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "DMZ switch",
+          "type": "switch",
+          "zone": "dmz",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Access switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Edge stateful firewall",
+          "category": "firewall",
+          "host": "Edge firewall"
+        },
+        {
+          "name": "Inbound spam filter",
+          "category": "email-gateway",
+          "host": "MAILGW-01"
+        },
+        {
+          "name": "Signature antivirus",
+          "category": "antivirus"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "dmz",
+            "label": "DMZ",
+            "tone": "dmz"
+          },
+          {
+            "key": "internal",
+            "label": "Internal network",
+            "tone": "internal"
+          },
+          {
+            "key": "data",
+            "label": "Client data",
+            "tone": "data"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "dmz",
+          "dmz": "dmz",
+          "internal": "internal",
+          "endpoint": "internal",
+          "cloud": "data"
+        },
+        "rows": [
+          "Email channel",
+          "Document channel"
+        ],
+        "blocks": [
+          {
+            "id": "senders",
+            "label": "Clients and other firms (email)",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ]
+          },
+          {
+            "id": "relay",
+            "label": "Mail relay and spam filter",
+            "col": "dmz",
+            "row": 0,
+            "refs": [
+              "srv-MAILGW-01",
+              "tool-1",
+              "servers-dmz"
+            ],
+            "gap": {
+              "text": "Inbound filtering only",
+              "caps": [
+                "dlp-email"
+              ]
+            }
+          },
+          {
+            "id": "mail",
+            "label": "Mail server (MAIL-01)",
+            "col": "internal",
+            "row": 0,
+            "refs": [
+              "srv-MAIL-01"
+            ],
+            "gap": {
+              "text": "No outbound DLP",
+              "caps": [
+                "dlp-email"
+              ]
+            }
+          },
+          {
+            "id": "staff",
+            "label": "Lawyers' laptops",
+            "col": "internal",
+            "row": 1,
+            "refs": [
+              "endpoints",
+              "tool-2"
+            ],
+            "gap": {
+              "text": "Antivirus only, no EDR",
+              "caps": [
+                "edr-detect"
+              ]
+            }
+          },
+          {
+            "id": "docs",
+            "label": "Client files (DOCS-01)",
+            "col": "data",
+            "row": 1,
+            "refs": [
+              "srv-DOCS-01",
+              "servers-internal"
+            ],
+            "gap": {
+              "text": "Client files can be copied to USB",
+              "caps": [
+                "dlp-endpoint"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "senders",
+            "relay"
+          ],
+          [
+            "relay",
+            "mail"
+          ],
+          [
+            "mail",
+            "staff"
+          ],
+          [
+            "staff",
+            "docs"
+          ]
+        ],
+        "caption": "Row 1 is the email channel, row 2 the document channel. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "fp-dlp",
+          "cs-falcon"
+        ],
+        "components": {
+          "fp-dlp": [
+            "dlp-mgmt",
+            "dlp-protector",
+            "dlp-endpoint"
+          ],
+          "cs-falcon": [
+            "cs-cloud",
+            "cs-sensor"
+          ]
+        },
+        "placement": {
+          "dlp-mgmt": "ESX-01",
+          "dlp-protector": "ESX-01"
+        }
+      }
+    },
+    {
+      "id": "medium-remote",
+      "level": "medium",
+      "label": "Medium 2: Remote workforce without VPN hairpins",
+      "company": "Northstar Remote Accounting (fictional)",
+      "goal": "Use the Traffic paths tab to watch a full-tunnel VPN hairpin disappear with Prisma Access and ZTNA.",
+      "story": "An accounting firm whose staff mostly work from home. A small HQ hosts the accounting application and a file server. Staff connect through a full-tunnel SSL VPN, so all their web traffic goes to HQ first. Laptops already have an EDR from another vendor.",
+      "teachingNote": "Open Traffic paths: the current remote-to-SaaS flow hairpins at the HQ firewall. In the proposal the VPN is retired and Prisma Access handles remote users. Un-tick 'Retired' on the VPN in Customer requirements to see the hairpin and the lateral-movement bypass come back.",
+      "zones": [
+        "internet",
+        "internal"
+      ],
+      "servers": [
+        {
+          "name": "ACC-01",
+          "role": "Accounting application",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 1000,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "FS-01",
+          "role": "File server",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 2000,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "HV-01",
+          "role": "Hyper-V host (spare capacity)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 1000,
+          "os": "Microsoft Hyper-V Server 2019",
+          "switch": "Core switch"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "HQ firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "HQ firewall"
+        }
+      ],
+      "tools": [
+        {
+          "name": "HQ stateful firewall",
+          "category": "firewall",
+          "host": "HQ firewall"
+        },
+        {
+          "name": "SSL VPN (full tunnel)",
+          "category": "vpn",
+          "retired": true
+        },
+        {
+          "name": "EDR (other vendor)",
+          "category": "edr"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "perimeter",
+            "label": "HQ perimeter",
+            "tone": "perimeter"
+          },
+          {
+            "key": "hq",
+            "label": "HQ network",
+            "tone": "internal"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "perimeter",
+          "dmz": "perimeter",
+          "internal": "hq",
+          "endpoint": "external",
+          "cloud": "external"
+        },
+        "rows": [
+          "Remote access to HQ apps",
+          "Remote web and SaaS"
+        ],
+        "blocks": [
+          {
+            "id": "remote",
+            "label": "Remote accountants",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "remote-users"
+            ]
+          },
+          {
+            "id": "vpn",
+            "label": "SSL VPN (full tunnel)",
+            "col": "perimeter",
+            "row": 0,
+            "refs": [
+              "tool-1"
+            ],
+            "gap": {
+              "text": "Network-wide access after login",
+              "caps": [
+                "ztna-private-app"
+              ]
+            }
+          },
+          {
+            "id": "acc",
+            "label": "Accounting app (ACC-01)",
+            "col": "hq",
+            "row": 0,
+            "refs": [
+              "srv-ACC-01",
+              "servers-internal"
+            ]
+          },
+          {
+            "id": "fs",
+            "label": "File server (FS-01)",
+            "col": "hq",
+            "row": 0,
+            "slot": 1,
+            "refs": [
+              "srv-FS-01"
+            ]
+          },
+          {
+            "id": "laptops",
+            "label": "Home laptops (EDR)",
+            "col": "external",
+            "row": 1,
+            "refs": [
+              "endpoints",
+              "tool-2"
+            ]
+          },
+          {
+            "id": "fw",
+            "label": "HQ firewall (after the hairpin)",
+            "col": "perimeter",
+            "row": 1,
+            "refs": [
+              "tool-0",
+              "net-p1"
+            ],
+            "gap": {
+              "text": "Remote web traffic only inspected after a trip to HQ",
+              "caps": [
+                "url-block-phishing"
+              ]
+            }
+          },
+          {
+            "id": "saas",
+            "label": "SaaS apps and websites",
+            "col": "external",
+            "row": 1,
+            "slot": 1,
+            "refs": [
+              "internet"
+            ],
+            "gap": {
+              "text": "No shadow-IT visibility",
+              "caps": [
+                "saas-discover"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "remote",
+            "vpn"
+          ],
+          [
+            "vpn",
+            "acc"
+          ],
+          [
+            "vpn",
+            "fs"
+          ],
+          [
+            "laptops",
+            "fw"
+          ],
+          [
+            "fw",
+            "saas"
+          ]
+        ],
+        "caption": "Row 1 is remote access to HQ applications, row 2 remote web use through the VPN. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "pan-prisma",
+          "pan-saas"
+        ],
+        "components": {
+          "pan-prisma": [
+            "pa-mu",
+            "pa-gp",
+            "pa-ztna-conn"
+          ],
+          "pan-saas": [
+            "pan-saas-svc"
+          ]
+        },
+        "placement": {
+          "pa-ztna-conn": "HV-01"
+        }
+      }
+    },
+    {
+      "id": "hard-logistics",
+      "level": "hard",
+      "label": "Hard 1: Logistics sizing and placement",
+      "company": "Granite Logistics Group (fictional)",
+      "goal": "Fix a failing hardware plan (Panorama does not fit; the Broker VM is placed on a Windows server) and see how the UNVERIFIED toggle changes a gap.",
+      "story": "A logistics group with an HQ datacentre, a customer tracking portal in the DMZ and a shipping API in AWS. The proposal adds Palo Alto NGFW with Panorama, Cortex XDR with a Broker VM, and Forcepoint DLP. The first draft of the hardware plan was rushed.",
+      "teachingNote": "Hardware check shows two red results: Panorama's documented minimum (16 CPUs, 64 GB) does not fit ESX-01, and the Broker VM is a virtual appliance placed on a Windows server. Move them to fix the plan. In Attack simulation, the identity gap stays open because Cortex XDR lateral-movement detection is UNVERIFIED; tick 'Also count capabilities marked UNVERIFIED' to see the difference.",
+      "zones": [
+        "internet",
+        "dmz",
+        "internal",
+        "cloud"
+      ],
+      "servers": [
+        {
+          "name": "PORTAL-01",
+          "role": "Customer tracking portal",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Ubuntu 22.04",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "WMS-01",
+          "role": "Warehouse management",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 2000,
+          "os": "Windows Server 2019",
+          "switch": "Core switch"
+        },
+        {
+          "name": "DC-01",
+          "role": "Active Directory",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "UTIL-01",
+          "role": "Utility server",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 500,
+          "os": "Windows Server 2019",
+          "switch": "Core switch"
+        },
+        {
+          "name": "ESX-01",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 12,
+          "ramGB": 48,
+          "diskGB": 1000,
+          "os": "VMware ESXi 7.0",
+          "switch": "Core switch"
+        },
+        {
+          "name": "AWS-API-01",
+          "role": "Shipping API",
+          "zone": "cloud",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 100,
+          "os": "Amazon Linux 2023 (AWS EC2)"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Edge firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "DMZ switch",
+          "type": "switch",
+          "zone": "dmz",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Access switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "AWS VPC gateway",
+          "type": "router",
+          "zone": "cloud",
+          "uplink": "Internet"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Edge stateful firewall",
+          "category": "firewall",
+          "host": "Edge firewall"
+        },
+        {
+          "name": "Signature antivirus",
+          "category": "antivirus"
+        },
+        {
+          "name": "Syslog SIEM",
+          "category": "siem",
+          "host": "UTIL-01"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "perimeter",
+            "label": "Perimeter",
+            "tone": "perimeter"
+          },
+          {
+            "key": "dmz",
+            "label": "DMZ",
+            "tone": "dmz"
+          },
+          {
+            "key": "internal",
+            "label": "Internal network",
+            "tone": "internal"
+          },
+          {
+            "key": "cloud",
+            "label": "Cloud (AWS)",
+            "tone": "cloud"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "perimeter",
+          "dmz": "dmz",
+          "internal": "internal",
+          "endpoint": "internal",
+          "cloud": "cloud"
+        },
+        "rows": [
+          "Customer portal",
+          "Warehouse operations",
+          "Partner API"
+        ],
+        "blocks": [
+          {
+            "id": "cust",
+            "label": "Customers",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ]
+          },
+          {
+            "id": "fw",
+            "label": "Edge stateful firewall",
+            "col": "perimeter",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "net-p1"
+            ],
+            "gap": {
+              "text": "No URL filtering or file analysis",
+              "caps": [
+                "url-block-phishing",
+                "file-sandbox"
+              ]
+            }
+          },
+          {
+            "id": "portal",
+            "label": "Tracking portal (PORTAL-01)",
+            "col": "dmz",
+            "row": 0,
+            "refs": [
+              "srv-PORTAL-01",
+              "servers-dmz"
+            ]
+          },
+          {
+            "id": "wms",
+            "label": "Warehouse system (WMS-01)",
+            "col": "internal",
+            "row": 0,
+            "refs": [
+              "srv-WMS-01",
+              "servers-internal"
+            ],
+            "gap": {
+              "text": "Shipment data can be copied off endpoints",
+              "caps": [
+                "dlp-endpoint"
+              ]
+            }
+          },
+          {
+            "id": "pcs",
+            "label": "Warehouse PCs",
+            "col": "internal",
+            "row": 1,
+            "refs": [
+              "endpoints",
+              "tool-1"
+            ],
+            "gap": {
+              "text": "Antivirus only, no EDR",
+              "caps": [
+                "edr-detect"
+              ]
+            }
+          },
+          {
+            "id": "dc",
+            "label": "Active Directory (DC-01)",
+            "col": "internal",
+            "row": 1,
+            "slot": 1,
+            "refs": [
+              "srv-DC-01"
+            ],
+            "gap": {
+              "text": "No identity threat detection",
+              "caps": [
+                "lateral-movement-detect"
+              ]
+            }
+          },
+          {
+            "id": "partner",
+            "label": "Partner systems",
+            "col": "external",
+            "row": 2
+          },
+          {
+            "id": "api",
+            "label": "Shipping API (AWS-API-01)",
+            "col": "cloud",
+            "row": 2,
+            "refs": [
+              "srv-AWS-API-01",
+              "servers-cloud"
+            ],
+            "gap": {
+              "text": "Cloud API logs not correlated",
+              "caps": [
+                "log-correlation"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "cust",
+            "fw"
+          ],
+          [
+            "fw",
+            "portal"
+          ],
+          [
+            "portal",
+            "wms"
+          ],
+          [
+            "pcs",
+            "wms"
+          ],
+          [
+            "pcs",
+            "dc"
+          ],
+          [
+            "partner",
+            "api"
+          ]
+        ],
+        "caption": "Row 1 is the customer portal, row 2 warehouse operations, row 3 the partner API in AWS. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "pan-ngfw",
+          "pan-xdr",
+          "fp-dlp"
+        ],
+        "components": {
+          "pan-ngfw": [
+            "pan-pa",
+            "pan-panorama"
+          ],
+          "pan-xdr": [
+            "xdr-tenant",
+            "xdr-agent",
+            "xdr-broker"
+          ],
+          "fp-dlp": [
+            "dlp-mgmt",
+            "dlp-endpoint"
+          ]
+        },
+        "placement": {
+          "pan-panorama": "ESX-01",
+          "dlp-mgmt": "ESX-01",
+          "xdr-broker": "UTIL-01"
+        }
+      }
+    },
+    {
+      "id": "hard-health",
+      "level": "hard",
+      "label": "Hard 2: Clinics cloud proxy, pinning and hairpins",
+      "company": "Medisphere Clinics Network (fictional)",
+      "goal": "Study certificate pinning and the SmartEdge private-network hairpin, and catch a connector placed on an undocumented hypervisor.",
+      "story": "A network of clinics with an HQ datacentre (health-records web app, Active Directory, a Hyper-V host) and research analytics in Azure. Clinicians work in clinics and from home. The proposal moves web, SaaS and private-app access to Forcepoint Data Security Cloud, and adds Forcepoint DLP endpoint, CrowdStrike Falcon and Identity Protection.",
+      "teachingNote": "Traffic paths: office access to the health-records app hairpins through the cloud proxy, because SmartEdge proxies private networks unless they are excluded (a vendor default); switch on 'SmartEdge: private networks excluded' to fix it. The pinning table shows where the Falcon sensor's update traffic needs a decryption exclusion. Hardware check flags the ZTNA connector: its documented platforms are VMware ESXi or AWS, not Hyper-V.",
+      "zones": [
+        "internet",
+        "internal",
+        "cloud"
+      ],
+      "servers": [
+        {
+          "name": "EHR-01",
+          "role": "Electronic health records (web app)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 4000,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "DC-01",
+          "role": "Active Directory",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "HV-01",
+          "role": "Hyper-V host (spare capacity)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 1500,
+          "os": "Microsoft Hyper-V Server 2019",
+          "switch": "Core switch"
+        },
+        {
+          "name": "AZ-RESEARCH-01",
+          "role": "Research analytics",
+          "zone": "cloud",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 1000,
+          "os": "Ubuntu 22.04 (Azure VM)"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Clinic firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Clinic firewall"
+        },
+        {
+          "name": "Access switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "Azure VNet gateway",
+          "type": "router",
+          "zone": "cloud",
+          "uplink": "Internet"
+        }
+      ],
+      "tools": [
+        {
+          "name": "Clinic NGFW (other vendor)",
+          "category": "ngfw",
+          "host": "Clinic firewall"
+        },
+        {
+          "name": "Built-in OS antivirus",
+          "category": "antivirus"
+        },
+        {
+          "name": "SSL VPN",
+          "category": "vpn",
+          "retired": true
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "perimeter",
+            "label": "Clinic perimeter",
+            "tone": "perimeter"
+          },
+          {
+            "key": "clinic",
+            "label": "Clinic network",
+            "tone": "internal"
+          },
+          {
+            "key": "cloud",
+            "label": "Cloud (Azure)",
+            "tone": "cloud"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "perimeter",
+          "dmz": "perimeter",
+          "internal": "clinic",
+          "endpoint": "clinic",
+          "cloud": "cloud"
+        },
+        "rows": [
+          "Clinician web and SaaS",
+          "Patient-records access",
+          "Research data"
+        ],
+        "blocks": [
+          {
+            "id": "saas",
+            "label": "SaaS and websites",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ],
+            "gap": {
+              "text": "No control of unsanctioned SaaS",
+              "caps": [
+                "saas-control"
+              ]
+            }
+          },
+          {
+            "id": "ngfw",
+            "label": "Clinic NGFW (other vendor)",
+            "col": "perimeter",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "net-p1"
+            ]
+          },
+          {
+            "id": "clin",
+            "label": "Clinician laptops",
+            "col": "clinic",
+            "row": 0,
+            "refs": [
+              "endpoints",
+              "tool-1"
+            ],
+            "gap": {
+              "text": "Built-in antivirus only, no EDR",
+              "caps": [
+                "edr-detect"
+              ]
+            }
+          },
+          {
+            "id": "remote",
+            "label": "Remote clinicians",
+            "col": "external",
+            "row": 1,
+            "refs": [
+              "remote-users"
+            ]
+          },
+          {
+            "id": "vpn",
+            "label": "SSL VPN",
+            "col": "perimeter",
+            "row": 1,
+            "refs": [
+              "tool-2"
+            ],
+            "gap": {
+              "text": "Network-wide access after login",
+              "caps": [
+                "ztna-private-app"
+              ]
+            }
+          },
+          {
+            "id": "ehr",
+            "label": "Health records (EHR-01)",
+            "col": "clinic",
+            "row": 1,
+            "refs": [
+              "srv-EHR-01",
+              "servers-internal"
+            ],
+            "gap": {
+              "text": "Records can be copied to USB",
+              "caps": [
+                "dlp-endpoint"
+              ]
+            }
+          },
+          {
+            "id": "dc",
+            "label": "Active Directory (DC-01)",
+            "col": "clinic",
+            "row": 1,
+            "slot": 1,
+            "refs": [
+              "srv-DC-01"
+            ],
+            "gap": {
+              "text": "No identity threat detection",
+              "caps": [
+                "lateral-movement-detect"
+              ]
+            }
+          },
+          {
+            "id": "research",
+            "label": "Research analytics (Azure)",
+            "col": "cloud",
+            "row": 2,
+            "refs": [
+              "srv-AZ-RESEARCH-01",
+              "servers-cloud"
+            ],
+            "gap": {
+              "text": "Patient extracts can be uploaded to the web",
+              "caps": [
+                "dlp-web-upload"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "clin",
+            "ngfw"
+          ],
+          [
+            "ngfw",
+            "saas"
+          ],
+          [
+            "remote",
+            "vpn"
+          ],
+          [
+            "vpn",
+            "ehr"
+          ],
+          [
+            "ehr",
+            "dc"
+          ],
+          [
+            "ehr",
+            "research"
+          ]
+        ],
+        "caption": "Row 1 is clinician web and SaaS use, row 2 access to patient records, row 3 research data in Azure. Red text marks an assumed gap."
+      },
+      "proposed": {
+        "products": [
+          "fp-dsc",
+          "fp-dlp",
+          "cs-falcon",
+          "cs-identity"
+        ],
+        "components": {
+          "fp-dsc": [
+            "dsc-swg",
+            "dsc-casb",
+            "dsc-ztna",
+            "dsc-connector",
+            "dsc-agent"
+          ],
+          "fp-dlp": [
+            "dlp-mgmt",
+            "dlp-endpoint"
+          ],
+          "cs-falcon": [
+            "cs-cloud",
+            "cs-sensor"
+          ],
+          "cs-identity": [
+            "cs-idp"
+          ]
+        },
+        "placement": {
+          "dsc-connector": "HV-01",
+          "dlp-mgmt": "HV-01"
+        }
+      }
+    },
+    {
+      "id": "complex-bank",
+      "level": "complex",
+      "label": "Complex 1: Digital bank, five channels",
+      "company": "Atlas Digital Bank (fictional)",
+      "goal": "Handle five channels (online banking, AI assistant, open-banking API, email, staff access), keep the EDR that already works, and explain gaps that no product can close.",
+      "story": "A digital bank with online banking, an AI assistant for customers, an open-banking API for fintech partners, email and remote staff. It already runs a WAF, an API gateway, an email filter, an other-vendor NGFW and EDR, a SIEM, SSO with MFA and a VPN. Fraud analytics run in AWS.",
+      "teachingNote": "Proposed: Prisma AIRS for the AI assistant (PARTIAL), Forcepoint DLP for email and endpoints, CrowdStrike Identity Protection and Next-Gen SIEM, Prisma Access with ZTNA (the VPN is retired), and Palo Alto SaaS Security. The existing EDR is kept, so the ransomware scenario is 'already caught by the current architecture'. The API gateway gap stays open: OWASP API1 BOLA is fixed in code.",
+      "zones": [
+        "internet",
+        "dmz",
+        "internal",
+        "cloud"
+      ],
+      "servers": [
+        {
+          "name": "WAF-01",
+          "role": "Web application firewall",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 8,
+          "diskGB": 100,
+          "os": "Vendor virtual appliance",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "APIGW-01",
+          "role": "API gateway",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 8,
+          "diskGB": 100,
+          "os": "Ubuntu 22.04",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "MAILGW-01",
+          "role": "Email filter (inbound)",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 8,
+          "diskGB": 200,
+          "os": "Vendor virtual appliance",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "WEB-01",
+          "role": "Online banking application",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 1000,
+          "os": "Red Hat Enterprise Linux 9",
+          "switch": "Core switch"
+        },
+        {
+          "name": "BOT-01",
+          "role": "AI assistant (LLM + retrieval)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 128,
+          "diskGB": 2000,
+          "os": "Ubuntu 22.04",
+          "switch": "Core switch"
+        },
+        {
+          "name": "API-01",
+          "role": "Open-banking API services",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 500,
+          "os": "Ubuntu 22.04",
+          "switch": "Core switch"
+        },
+        {
+          "name": "MAIL-01",
+          "role": "Mail server",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 2000,
+          "os": "Windows Server 2019",
+          "switch": "Core switch"
+        },
+        {
+          "name": "CORE-01",
+          "role": "Core banking database",
+          "zone": "internal",
+          "cpu": 32,
+          "ramGB": 256,
+          "diskGB": 16000,
+          "os": "Red Hat Enterprise Linux 9",
+          "switch": "Data switch"
+        },
+        {
+          "name": "DC-01",
+          "role": "Active Directory",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Windows Server 2022",
+          "switch": "Data switch"
+        },
+        {
+          "name": "ESX-01",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 48,
+          "ramGB": 384,
+          "diskGB": 8000,
+          "os": "VMware ESXi 8.0",
+          "switch": "Core switch"
+        },
+        {
+          "name": "ESX-02",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 32,
+          "ramGB": 192,
+          "diskGB": 4000,
+          "os": "VMware ESXi 8.0",
+          "switch": "Core switch"
+        },
+        {
+          "name": "AWS-FRAUD-01",
+          "role": "Fraud analytics",
+          "zone": "cloud",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 2000,
+          "os": "Amazon Linux 2023 (AWS EC2)"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Edge firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "DMZ switch",
+          "type": "switch",
+          "zone": "dmz",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Edge firewall"
+        },
+        {
+          "name": "Data switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "Access switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "AWS VPC gateway",
+          "type": "router",
+          "zone": "cloud",
+          "uplink": "Internet"
+        }
+      ],
+      "tools": [
+        {
+          "name": "WAF",
+          "category": "waf",
+          "host": "WAF-01"
+        },
+        {
+          "name": "API gateway",
+          "category": "api-gateway",
+          "host": "APIGW-01"
+        },
+        {
+          "name": "Email filter (inbound only)",
+          "category": "email-gateway",
+          "host": "MAILGW-01"
+        },
+        {
+          "name": "Next-gen firewall (other vendor)",
+          "category": "ngfw",
+          "host": "Edge firewall"
+        },
+        {
+          "name": "EDR (other vendor)",
+          "category": "edr"
+        },
+        {
+          "name": "SIEM (other vendor)",
+          "category": "siem",
+          "host": "ESX-02"
+        },
+        {
+          "name": "Remote-access VPN",
+          "category": "vpn",
+          "retired": true
+        },
+        {
+          "name": "SSO with MFA",
+          "category": "mfa"
+        }
+      ],
+      "logical": {
+        "title": "Current architecture (assumed): five channels",
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "dmz",
+            "label": "DMZ",
+            "tone": "dmz"
+          },
+          {
+            "key": "internal",
+            "label": "Internal network",
+            "tone": "internal"
+          },
+          {
+            "key": "data",
+            "label": "Data and identity",
+            "tone": "data"
+          },
+          {
+            "key": "cloud",
+            "label": "Cloud (AWS and SaaS)",
+            "tone": "cloud"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "dmz",
+          "dmz": "dmz",
+          "internal": "internal",
+          "endpoint": "internal",
+          "cloud": "cloud"
+        },
+        "rows": [
+          "Online banking",
+          "AI assistant",
+          "Open-banking API",
+          "Email",
+          "Staff access"
+        ],
+        "blocks": [
+          {
+            "id": "cust",
+            "label": "Customers (web and mobile)",
+            "col": "external",
+            "row": 0,
+            "refs": [
+              "internet"
+            ]
+          },
+          {
+            "id": "waf",
+            "label": "WAF",
+            "col": "dmz",
+            "row": 0,
+            "refs": [
+              "tool-0",
+              "srv-WAF-01",
+              "servers-dmz"
+            ]
+          },
+          {
+            "id": "web",
+            "label": "Online banking (WEB-01)",
+            "col": "internal",
+            "row": 0,
+            "refs": [
+              "srv-WEB-01"
+            ]
+          },
+          {
+            "id": "core",
+            "label": "Core banking DB (CORE-01)",
+            "col": "data",
+            "row": 0,
+            "refs": [
+              "srv-CORE-01",
+              "servers-internal"
+            ]
+          },
+          {
+            "id": "fraud",
+            "label": "Fraud analytics (AWS)",
+            "col": "cloud",
+            "row": 0,
+            "refs": [
+              "srv-AWS-FRAUD-01",
+              "servers-cloud"
+            ],
+            "gap": {
+              "text": "Fraud and identity events not correlated",
+              "caps": [
+                "log-correlation"
+              ]
+            }
+          },
+          {
+            "id": "chat",
+            "label": "Customers in chat",
+            "col": "external",
+            "row": 1
+          },
+          {
+            "id": "bot",
+            "label": "AI assistant (BOT-01)",
+            "col": "internal",
+            "row": 1,
+            "refs": [
+              "srv-BOT-01"
+            ],
+            "gap": {
+              "text": "No prompt or reply inspection",
+              "caps": [
+                "ai-prompt-inspection"
+              ]
+            }
+          },
+          {
+            "id": "partner",
+            "label": "Fintech partners (API)",
+            "col": "external",
+            "row": 2
+          },
+          {
+            "id": "apigw",
+            "label": "API gateway",
+            "col": "dmz",
+            "row": 2,
+            "refs": [
+              "tool-1",
+              "srv-APIGW-01"
+            ],
+            "gap": {
+              "text": "Checks identity, not ownership",
+              "caps": [
+                "api-object-authz"
+              ],
+              "advice": "This is OWASP API1:2023 Broken Object Level Authorization. The fix is in the API code: check, in every function, that the logged-in user may act on the requested record. No product in the catalog closes this gap.",
+              "adviceSources": [
+                "owasp-bola"
+              ]
+            }
+          },
+          {
+            "id": "api",
+            "label": "Open-banking API (API-01)",
+            "col": "internal",
+            "row": 2,
+            "refs": [
+              "srv-API-01"
+            ]
+          },
+          {
+            "id": "senders",
+            "label": "Internet email",
+            "col": "external",
+            "row": 3
+          },
+          {
+            "id": "mailf",
+            "label": "Email filter",
+            "col": "dmz",
+            "row": 3,
+            "refs": [
+              "tool-2",
+              "srv-MAILGW-01"
+            ],
+            "gap": {
+              "text": "Inbound only",
+              "caps": [
+                "dlp-email"
+              ]
+            }
+          },
+          {
+            "id": "mail",
+            "label": "Mail server (MAIL-01)",
+            "col": "internal",
+            "row": 3,
+            "refs": [
+              "srv-MAIL-01"
+            ],
+            "gap": {
+              "text": "No outbound DLP",
+              "caps": [
+                "dlp-email"
+              ]
+            }
+          },
+          {
+            "id": "remote",
+            "label": "Remote staff",
+            "col": "external",
+            "row": 4,
+            "refs": [
+              "remote-users"
+            ]
+          },
+          {
+            "id": "vpn",
+            "label": "Remote-access VPN",
+            "col": "dmz",
+            "row": 4,
+            "refs": [
+              "tool-6"
+            ],
+            "gap": {
+              "text": "Network-wide access after login",
+              "caps": [
+                "ztna-private-app"
+              ]
+            }
+          },
+          {
+            "id": "staff",
+            "label": "Staff endpoints (EDR)",
+            "col": "internal",
+            "row": 4,
+            "refs": [
+              "endpoints",
+              "tool-4"
+            ],
+            "gap": {
+              "text": "Customer data can be copied to USB",
+              "caps": [
+                "dlp-endpoint"
+              ]
+            }
+          },
+          {
+            "id": "dc",
+            "label": "Active Directory (DC-01)",
+            "col": "data",
+            "row": 4,
+            "refs": [
+              "srv-DC-01"
+            ],
+            "gap": {
+              "text": "No identity threat detection",
+              "caps": [
+                "lateral-movement-detect"
+              ]
+            }
+          },
+          {
+            "id": "saas",
+            "label": "SaaS apps",
+            "col": "cloud",
+            "row": 4,
+            "gap": {
+              "text": "No shadow-IT visibility",
+              "caps": [
+                "saas-discover"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "cust",
+            "waf"
+          ],
+          [
+            "waf",
+            "web"
+          ],
+          [
+            "web",
+            "core"
+          ],
+          [
+            "core",
+            "fraud"
+          ],
+          [
+            "chat",
+            "waf"
+          ],
+          [
+            "waf",
+            "bot"
+          ],
+          [
+            "bot",
+            "core"
+          ],
+          [
+            "partner",
+            "apigw"
+          ],
+          [
+            "apigw",
+            "api"
+          ],
+          [
+            "api",
+            "core"
+          ],
+          [
+            "senders",
+            "mailf"
+          ],
+          [
+            "mailf",
+            "mail"
+          ],
+          [
+            "mail",
+            "staff"
+          ],
+          [
+            "remote",
+            "vpn"
+          ],
+          [
+            "vpn",
+            "staff"
+          ],
+          [
+            "staff",
+            "dc"
+          ],
+          [
+            "staff",
+            "saas"
+          ]
+        ],
+        "caption": "Rows: online banking, AI assistant, open-banking API, email, staff access. Red text marks an assumed gap. Confirm in discovery."
+      },
+      "proposed": {
+        "products": [
+          "pan-airs",
+          "fp-dlp",
+          "cs-identity",
+          "cs-siem",
+          "pan-prisma",
+          "pan-saas"
+        ],
+        "components": {
+          "pan-airs": [
+            "airs-instance"
+          ],
+          "fp-dlp": [
+            "dlp-mgmt",
+            "dlp-supp",
+            "dlp-protector",
+            "dlp-endpoint"
+          ],
+          "cs-identity": [
+            "cs-idp"
+          ],
+          "cs-siem": [
+            "cs-siem-svc"
+          ],
+          "pan-prisma": [
+            "pa-mu",
+            "pa-gp",
+            "pa-ztna-conn"
+          ],
+          "pan-saas": [
+            "pan-saas-svc"
+          ]
+        },
+        "placement": {
+          "dlp-mgmt": "ESX-01",
+          "dlp-supp": "ESX-01",
+          "dlp-protector": "ESX-02",
+          "pa-ztna-conn": "ESX-02"
+        }
+      }
+    },
+    {
+      "id": "complex-manufacturing",
+      "level": "complex",
+      "label": "Complex 2: Global manufacturer, multi-site and multi-cloud",
+      "company": "Orbital Manufacturing Group (fictional)",
+      "goal": "Bring everything together: two clouds, a retired VPN, five DLP components across two hosts, and gaps that stay open because the evidence is UNVERIFIED.",
+      "story": "A global manufacturer. The HQ datacentre runs ERP, product-lifecycle management with CAD designs, and an engineering file server. Suppliers exchange files through an SFTP server in the DMZ. Machine telemetry runs in AWS, BI dashboards in Azure. Engineers work on site and remotely over an IPsec VPN. A web proxy and an email security gateway are already in place.",
+      "teachingNote": "Proposed: Prisma Access (mobile users, service connection, ZTNA), Cortex XDR with a Broker VM, Forcepoint DLP (management, supplemental server, protector, endpoint, analytics engine), Forcepoint Email DLP and Palo Alto SaaS Security. The existing web proxy lets the DLP protector inspect uploads over ICAP (PARTIAL). The identity gap stays open: Cortex XDR lateral-movement detection is UNVERIFIED. ESX-02 is amber: the summed recommended cores exceed it.",
+      "zones": [
+        "internet",
+        "dmz",
+        "internal",
+        "cloud"
+      ],
+      "servers": [
+        {
+          "name": "SFTP-01",
+          "role": "Partner file exchange (SFTP)",
+          "zone": "dmz",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 2000,
+          "os": "Ubuntu 22.04",
+          "switch": "DMZ switch"
+        },
+        {
+          "name": "ERP-01",
+          "role": "ERP application",
+          "zone": "internal",
+          "cpu": 32,
+          "ramGB": 128,
+          "diskGB": 4000,
+          "os": "Windows Server 2022",
+          "switch": "Core switch"
+        },
+        {
+          "name": "PLM-01",
+          "role": "Product lifecycle (CAD designs)",
+          "zone": "internal",
+          "cpu": 16,
+          "ramGB": 64,
+          "diskGB": 8000,
+          "os": "Windows Server 2022",
+          "switch": "Data switch"
+        },
+        {
+          "name": "FILE-01",
+          "role": "Engineering file server",
+          "zone": "internal",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 16000,
+          "os": "Windows Server 2022",
+          "switch": "Data switch"
+        },
+        {
+          "name": "DC-01",
+          "role": "Active Directory",
+          "zone": "internal",
+          "cpu": 4,
+          "ramGB": 16,
+          "diskGB": 200,
+          "os": "Windows Server 2022",
+          "switch": "Data switch"
+        },
+        {
+          "name": "ESX-01",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 40,
+          "ramGB": 256,
+          "diskGB": 6000,
+          "os": "VMware ESXi 8.0",
+          "switch": "Core switch"
+        },
+        {
+          "name": "ESX-02",
+          "role": "Virtualisation host (spare capacity)",
+          "zone": "internal",
+          "cpu": 24,
+          "ramGB": 128,
+          "diskGB": 3000,
+          "os": "VMware ESXi 7.0",
+          "switch": "Core switch"
+        },
+        {
+          "name": "AWS-IOT-01",
+          "role": "Machine telemetry",
+          "zone": "cloud",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 2000,
+          "os": "Amazon Linux 2023 (AWS EC2)"
+        },
+        {
+          "name": "AZ-BI-01",
+          "role": "BI dashboards",
+          "zone": "cloud",
+          "cpu": 8,
+          "ramGB": 32,
+          "diskGB": 1000,
+          "os": "Ubuntu 22.04 (Azure VM)"
+        }
+      ],
+      "network": [
+        {
+          "name": "ISP router",
+          "type": "router",
+          "zone": "perimeter",
+          "uplink": "Internet"
+        },
+        {
+          "name": "HQ firewall",
+          "type": "firewall",
+          "zone": "perimeter",
+          "uplink": "ISP router"
+        },
+        {
+          "name": "DMZ switch",
+          "type": "switch",
+          "zone": "dmz",
+          "uplink": "HQ firewall"
+        },
+        {
+          "name": "Core switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "HQ firewall"
+        },
+        {
+          "name": "Data switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "Access switch",
+          "type": "switch",
+          "zone": "internal",
+          "uplink": "Core switch"
+        },
+        {
+          "name": "AWS VPC gateway",
+          "type": "router",
+          "zone": "cloud",
+          "uplink": "Internet"
+        },
+        {
+          "name": "Azure VNet gateway",
+          "type": "router",
+          "zone": "cloud",
+          "uplink": "Internet"
+        }
+      ],
+      "tools": [
+        {
+          "name": "HQ stateful firewall",
+          "category": "firewall",
+          "host": "HQ firewall"
+        },
+        {
+          "name": "Email security gateway",
+          "category": "email-gateway"
+        },
+        {
+          "name": "Signature antivirus",
+          "category": "antivirus"
+        },
+        {
+          "name": "IPsec VPN",
+          "category": "vpn",
+          "retired": true
+        },
+        {
+          "name": "Web proxy",
+          "category": "swg",
+          "host": "ESX-02"
+        }
+      ],
+      "logical": {
+        "columns": [
+          {
+            "key": "external",
+            "label": "External",
+            "tone": "internet"
+          },
+          {
+            "key": "dmz",
+            "label": "DMZ",
+            "tone": "dmz"
+          },
+          {
+            "key": "hq",
+            "label": "HQ network",
+            "tone": "internal"
+          },
+          {
+            "key": "data",
+            "label": "Engineering data and identity",
+            "tone": "data"
+          },
+          {
+            "key": "cloud",
+            "label": "Cloud (AWS and Azure)",
+            "tone": "cloud"
+          }
+        ],
+        "zoneMap": {
+          "internet": "external",
+          "perimeter": "dmz",
+          "dmz": "dmz",
+          "internal": "hq",
+          "endpoint": "hq",
+          "cloud": "cloud"
+        },
+        "rows": [
+          "Partner exchange",
+          "Engineering design",
+          "Remote engineers",
+          "Email",
+          "Cloud analytics"
+        ],
+        "blocks": [
+          {
+            "id": "partners",
+            "label": "Suppliers and partners",
+            "col": "external",
+            "row": 0
+          },
+          {
+            "id": "sftp",
+            "label": "Partner file exchange (SFTP-01)",
+            "col": "dmz",
+            "row": 0,
+            "refs": [
+              "srv-SFTP-01",
+              "servers-dmz"
+            ],
+            "gap": {
+              "text": "Design files can leave by web upload",
+              "caps": [
+                "dlp-web-upload"
+              ]
+            }
+          },
+          {
+            "id": "erp",
+            "label": "ERP (ERP-01)",
+            "col": "hq",
+            "row": 0,
+            "refs": [
+              "srv-ERP-01",
+              "servers-internal"
+            ]
+          },
+          {
+            "id": "eng",
+            "label": "Engineers' workstations",
+            "col": "hq",
+            "row": 1,
+            "refs": [
+              "endpoints",
+              "tool-2"
+            ],
+            "gap": {
+              "text": "Antivirus only, no EDR",
+              "caps": [
+                "edr-detect"
+              ]
+            }
+          },
+          {
+            "id": "plm",
+            "label": "CAD designs (PLM-01)",
+            "col": "data",
+            "row": 1,
+            "refs": [
+              "srv-PLM-01"
+            ],
+            "gap": {
+              "text": "Designs can be copied to USB",
+              "caps": [
+                "dlp-endpoint"
+              ]
+            }
+          },
+          {
+            "id": "files",
+            "label": "Engineering files (FILE-01)",
+            "col": "data",
+            "row": 1,
+            "slot": 1,
+            "refs": [
+              "srv-FILE-01"
+            ]
+          },
+          {
+            "id": "remote",
+            "label": "Remote engineers",
+            "col": "external",
+            "row": 2,
+            "refs": [
+              "remote-users"
+            ]
+          },
+          {
+            "id": "vpn",
+            "label": "IPsec VPN",
+            "col": "dmz",
+            "row": 2,
+            "refs": [
+              "tool-3"
+            ],
+            "gap": {
+              "text": "Network-wide access; traffic hairpins via HQ",
+              "caps": [
+                "ztna-private-app"
+              ]
+            }
+          },
+          {
+            "id": "dc",
+            "label": "Active Directory (DC-01)",
+            "col": "data",
+            "row": 2,
+            "refs": [
+              "srv-DC-01"
+            ],
+            "gap": {
+              "text": "No identity threat detection",
+              "caps": [
+                "lateral-movement-detect"
+              ]
+            }
+          },
+          {
+            "id": "senders",
+            "label": "Internet email",
+            "col": "external",
+            "row": 3
+          },
+          {
+            "id": "egw",
+            "label": "Email security gateway",
+            "col": "dmz",
+            "row": 3,
+            "refs": [
+              "tool-1"
+            ],
+            "gap": {
+              "text": "No outbound DLP",
+              "caps": [
+                "dlp-email"
+              ]
+            }
+          },
+          {
+            "id": "iot",
+            "label": "Machine telemetry (AWS)",
+            "col": "cloud",
+            "row": 4,
+            "refs": [
+              "srv-AWS-IOT-01",
+              "servers-cloud"
+            ]
+          },
+          {
+            "id": "bi",
+            "label": "BI dashboards (Azure)",
+            "col": "cloud",
+            "row": 4,
+            "slot": 1,
+            "refs": [
+              "srv-AZ-BI-01"
+            ],
+            "gap": {
+              "text": "Reports shared through unsanctioned SaaS",
+              "caps": [
+                "saas-discover"
+              ]
+            }
+          }
+        ],
+        "links": [
+          [
+            "partners",
+            "sftp"
+          ],
+          [
+            "sftp",
+            "erp"
+          ],
+          [
+            "eng",
+            "plm"
+          ],
+          [
+            "eng",
+            "files"
+          ],
+          [
+            "remote",
+            "vpn"
+          ],
+          [
+            "vpn",
+            "files"
+          ],
+          [
+            "vpn",
+            "dc"
+          ],
+          [
+            "senders",
+            "egw"
+          ],
+          [
+            "egw",
+            "eng"
+          ],
+          [
+            "erp",
+            "bi"
+          ],
+          [
+            "iot",
+            "bi"
+          ]
+        ],
+        "caption": "Rows: partner exchange, engineering design, remote engineers, email, cloud analytics. Red text marks an assumed gap. Confirm in discovery."
+      },
+      "proposed": {
+        "products": [
+          "pan-prisma",
+          "pan-xdr",
+          "fp-dlp",
+          "fp-email-dlp",
+          "pan-saas"
+        ],
+        "components": {
+          "pan-prisma": [
+            "pa-mu",
+            "pa-sc",
+            "pa-gp",
+            "pa-ztna-conn"
+          ],
+          "pan-xdr": [
+            "xdr-tenant",
+            "xdr-agent",
+            "xdr-broker"
+          ],
+          "fp-dlp": [
+            "dlp-mgmt",
+            "dlp-supp",
+            "dlp-protector",
+            "dlp-endpoint",
+            "dlp-analytics"
+          ],
+          "fp-email-dlp": [
+            "fp-email-dlp-svc"
+          ],
+          "pan-saas": [
+            "pan-saas-svc"
+          ]
+        },
+        "placement": {
+          "dlp-mgmt": "ESX-01",
+          "dlp-supp": "ESX-01",
+          "dlp-analytics": "ESX-01",
+          "dlp-protector": "ESX-02",
+          "xdr-broker": "ESX-02",
+          "pa-ztna-conn": "ESX-02"
+        }
+      }
+    },
+    {
       "id": "onprem",
       "label": "1. Fully on-premises",
       "company": "Northwind Precision Manufacturing (fictional)",
@@ -377,7 +3147,8 @@
           ]
         ],
         "caption": "Row 1 is the web channel, row 2 the email channel, row 3 remote access. Red text marks an assumed gap; confirm in discovery."
-      }
+      },
+      "level": "case"
     },
     {
       "id": "hybrid",
@@ -680,7 +3451,8 @@
           ]
         ],
         "caption": "Row 1 is remote access, row 2 office web and SaaS use, row 3 the customer portal. Red text marks an assumed gap; confirm in discovery."
-      }
+      },
+      "level": "case"
     },
     {
       "id": "cloud",
@@ -910,7 +3682,8 @@
           ]
         ],
         "caption": "Row 1 is web and SaaS use, row 2 private apps in Azure, row 3 email. Red text marks an assumed gap; confirm in discovery."
-      }
+      },
+      "level": "case"
     },
     {
       "id": "channels",
@@ -1358,7 +4131,8 @@
           "dlp-mgmt": "ESX-01",
           "dlp-protector": "ESX-01"
         }
-      }
+      },
+      "level": "case"
     }
   ]
 }
