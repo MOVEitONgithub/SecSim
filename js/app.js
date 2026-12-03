@@ -10,17 +10,20 @@
   var SESSION_KEY = "secsim_session";
   var LEGACY_STATE_KEY = "secsim_state_v1";
   var PROJECTS_KEY = "secsim_projects_v1";
+  var $ = function (id) { return document.getElementById(id); };
 
+  var themeSelectors = document.querySelectorAll("[data-theme-select]");
+  themeSelectors[1].innerHTML = themeSelectors[0].innerHTML;
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
-    document.querySelectorAll("[data-theme-select]").forEach(function (select) { select.value = theme; });
+    themeSelectors.forEach(function (select) { select.value = theme; });
   }
   var savedTheme;
   try { savedTheme = localStorage.getItem("secsim_theme"); } catch (_) {}
-  var themeOptions = document.querySelector("[data-theme-select]").options;
+  var themeOptions = themeSelectors[0].options;
   var hasSavedTheme = Array.from(themeOptions).some(function (option) { return option.value === savedTheme; });
   setTheme(hasSavedTheme ? savedTheme : "dark");
-  document.querySelectorAll("[data-theme-select]").forEach(function (select) {
+  themeSelectors.forEach(function (select) {
     select.addEventListener("change", function () {
       setTheme(select.value);
       try { localStorage.setItem("secsim_theme", select.value); } catch (_) {}
@@ -30,6 +33,30 @@
   document.title = APP;
   document.querySelectorAll("[data-app-name]").forEach(function (el) { el.textContent = APP; });
   document.getElementById("who").textContent = USER;
+
+  var eventTimer, eventReturnFocus;
+  var eventPopup = $("eventPopup");
+  function dismissEvent() {
+    clearTimeout(eventTimer);
+    if (eventPopup.contains(document.activeElement) && eventReturnFocus && eventReturnFocus.isConnected) eventReturnFocus.focus();
+    eventPopup.hidden = true;
+    $("eventStatus").textContent = "";
+  }
+  function notify(title, detail, isError) {
+    clearTimeout(eventTimer);
+    if (!eventPopup.contains(document.activeElement)) eventReturnFocus = document.activeElement;
+    $("eventTitle").textContent = title;
+    $("eventDetail").textContent = detail || "";
+    $("eventStatus").textContent = detail ? title + ". " + detail : title;
+    eventPopup.classList.toggle("event-error", Boolean(isError));
+    eventPopup.hidden = false;
+    if (!isError) {
+      eventTimer = setTimeout(function () {
+        if (!eventPopup.contains(document.activeElement)) dismissEvent();
+      }, 6500);
+    }
+  }
+  $("dismissEvent").addEventListener("click", dismissEvent);
 
   // ---------------- Login (client-side demo gate, NOT security) ----------------
   var loginEl = document.getElementById("login"), appEl = document.getElementById("app");
@@ -43,11 +70,25 @@
   document.getElementById("loginForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var u = document.getElementById("user").value.trim(), p = document.getElementById("pass").value;
-    if (u === LU && p === LP) { document.getElementById("err").textContent = ""; remember(true); show(true); }
-    else document.getElementById("err").textContent = "Incorrect username or password.";
+    if (u === LU && p === LP) {
+      $("err").textContent = "";
+      $("pass").value = "";
+      remember(true);
+      show(true);
+      notify("Signed in");
+    } else {
+      $("err").textContent = "Incorrect username or password.";
+      notify("Sign-in failed", $("err").textContent, true);
+    }
   });
   document.getElementById("logout").addEventListener("click", function () {
+    $("logoutDialog").showModal();
+  });
+  $("confirmLogout").addEventListener("click", function () {
+    $("logoutDialog").close();
     remember(false); document.getElementById("pass").value = ""; stopAnim(); stopPathAnim(); show(false);
+    $("user").focus();
+    notify("Logged out");
   });
 
   // ---------------- Data and state ----------------
@@ -86,8 +127,10 @@
     try {
       persistProjects(projects);
       $("saveStatus").textContent = "Saved";
+      return true;
     } catch (_) {
       $("saveStatus").textContent = "Could not save to this browser";
+      return false;
     }
   }
   function loadProjects() {
@@ -122,8 +165,6 @@
     function t(x) { return x ? [x.cpu != null ? x.cpu + " CPU" : "CPU ?", x.ramGB != null ? x.ramGB + " GB RAM" : "RAM ?", x.diskGB != null ? x.diskGB + " GB disk" : "disk ?"].join(" / ") : "not published"; }
     return "Min: " + t(hw.min) + " · Rec: " + t(hw.rec) + (hw.os && hw.os.length ? " · Platforms: " + hw.os.join(", ") : "");
   }
-  var $ = function (id) { return document.getElementById(id); };
-
   // ---------------- App init and tabs ----------------
   function initApp() {
     if (started) return;
@@ -131,14 +172,56 @@
     if (!CAT) return;
     projects = loadProjects();
     $("projectsButton").addEventListener("click", showProjects);
-    $("saveProject").addEventListener("click", save);
+    $("saveProject").addEventListener("click", function () {
+      if (save()) notify("Project saved");
+      else notify("Save failed", $("saveStatus").textContent, true);
+    });
     $("clearDateYes").addEventListener("click", function () {
-      // Clearing hides the date. The old value is kept only as a hidden sort key so the card keeps its place.
-      if (state && state.createdAt) { state.sortAt = state.createdAt; state.createdAt = ""; save(); }
       $("clearDateDialog").close();
+      if (state && state.createdAt) {
+        // Keep the original date as the sort key so the card keeps its place.
+        state.sortAt = state.createdAt;
+        state.createdAt = "";
+        if (save()) notify("Creation date cleared");
+        else notify("Save failed", $("saveStatus").textContent, true);
+      }
       renderCustomer();
     });
     $("clearDateNo").addEventListener("click", function () { $("clearDateDialog").close(); });
+    $("confirmRemoveLayout").addEventListener("click", function () {
+      $("removeLayoutDialog").close();
+      state.customer.logical = null;
+      if (save()) notify("Channel layout removed");
+      else notify("Save failed", $("saveStatus").textContent, true);
+      renderCustomer();
+    });
+    var creationDialog = $("createProjectDialog");
+    var creationForm = $("createProjectForm");
+    $("cancelCreateProject").addEventListener("click", function () { creationDialog.close(); });
+    creationForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var fields = new FormData(creationForm);
+      var project = blankState();
+      project.customer.projectName = fields.get("projectName").trim();
+      project.customer.company = fields.get("company").trim();
+      project.createdAt = new Date().toISOString();
+      project.createdBy = USER;
+      var n = 1;
+      while (projects["custom-" + n]) n++;
+      var id = "custom-" + n;
+      var next = Object.assign({}, projects, { [id]: project });
+      try {
+        persistProjects(next);
+      } catch (_) {
+        $("createProjectError").textContent = "Could not create the project in this browser.";
+        $("createProjectError").hidden = false;
+        return;
+      }
+      projects = next;
+      creationDialog.close();
+      openProject(id, true);
+      notify("Project created", project.customer.projectName || "Untitled project");
+    });
     var dialog = $("deleteProjectDialog");
     $("confirmDeleteProject").addEventListener("click", function () {
       var id = dialog.dataset.project;
@@ -157,6 +240,7 @@
       projects = next;
       dialog.close();
       showProjects();
+      notify("Project deleted");
     });
     $("projectCards").addEventListener("click", function (e) {
       var remove = e.target.closest("button[data-delete-project]");
@@ -169,7 +253,13 @@
       }
       var button = e.target.closest("button[data-project]");
       if (!button) return;
-      openProject(button.dataset.project);
+      if (button.dataset.project === "new") {
+        creationForm.reset();
+        $("createProjectError").hidden = true;
+        creationDialog.showModal();
+      } else {
+        openProject(button.dataset.project);
+      }
     });
     $("tabs").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-tab]");
@@ -222,7 +312,7 @@
     var d = when ? new Date(when) : null, date = d && !isNaN(d) ? d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
     return '<span class="card-by">By ' + esc(by || "unknown") + (date ? " · " + esc(date) : "") + "</span>";
   }
-  window.SecSimNotesHost = { byLine: byLine, user: function () { return USER; }, refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); } };
+  window.SecSimNotesHost = { byLine: byLine, user: function () { return USER; }, refresh: function () { if (!$("projects").classList.contains("hidden")) renderCards(); }, projects: function () { return listProjects(); }, openProject: function (id) { openProject(id); }, notify: notify };
   function listProjects() {
     var out = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) {
       return { id: ex.id, name: (projects[ex.id] && projects[ex.id].customer.projectName) || defaultProjectName(ex) };
@@ -240,15 +330,7 @@
       '<button class="ghost project-delete" type="button" data-delete-project="' + esc(id) + '" aria-label="Delete ' + title + '">' +
       '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>';
   }
-  function openProject(id) {
-    if (id === "new") {
-      var n = 1;
-      while (projects["custom-" + n]) n++;
-      id = "custom-" + n;
-      projects[id] = blankState();
-      projects[id].createdAt = new Date().toISOString();
-      projects[id].createdBy = USER;
-    }
+  function openProject(id, alreadySaved) {
     var ex = EX.find(function (example) { return example.id === id; });
     state = projects[id] || (projects[id] = stateFromExample(ex));
     // Projects saved before channel layouts existed: adopt the example's layout once (null = removed on purpose).
@@ -261,7 +343,8 @@
     $("projects").classList.add("hidden");
     $("workspace").classList.remove("hidden");
     $("projectsButton").hidden = false;
-    save();
+    if (alreadySaved) $("saveStatus").textContent = "Saved";
+    else save();
     switchTab("customer");
     window.scrollTo(0, 0);
     $("projectHeading").focus();
@@ -299,9 +382,15 @@
       $("exportStatus").textContent = "Preparing your project report…";
       try {
         await window.SecSimReport.download(button.dataset.format, JSON.parse(JSON.stringify(project)), CAT);
-        if (project === state) $("exportStatus").textContent = "Download ready.";
+        if (project === state && !appEl.classList.contains("hidden")) {
+          $("exportStatus").textContent = "Download ready.";
+          notify(button.dataset.format.toUpperCase() + " report ready");
+        }
       } catch (error) {
-        if (project === state) $("exportStatus").textContent = "Export failed. " + error.message;
+        if (project === state && !appEl.classList.contains("hidden")) {
+          $("exportStatus").textContent = "Export failed. " + error.message;
+          notify("Export failed", error.message, true);
+        }
       } finally {
         buttons.forEach(function (b) { b.disabled = false; });
       }
@@ -386,7 +475,7 @@
       var t = e.target;
       if (t.hasAttribute("data-clear-date")) { $("clearDateDialog").showModal(); return; }
       if (t.hasAttribute("data-logical-create")) { state.customer.logical = defaultLogical(); save(); renderCustomer(); return; }
-      if (t.hasAttribute("data-logical-remove")) { if (confirm("Remove the channel layout? The block diagram falls back to the automatic zone view.")) { state.customer.logical = null; save(); renderCustomer(); } return; }
+      if (t.hasAttribute("data-logical-remove")) { $("removeLayoutDialog").showModal(); return; }
       if (t.hasAttribute("data-add")) {
         var k = t.getAttribute("data-add"), arr = getPath(state.customer, k), L = state.customer.logical;
         var item = k === "servers" ? { name: "SRV-" + (state.customer.servers.length + 1), role: "", zone: "internal", cpu: 4, ramGB: 16, diskGB: 200, os: "Windows Server 2022" }

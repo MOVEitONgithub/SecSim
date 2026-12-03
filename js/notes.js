@@ -36,7 +36,7 @@
         '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>' };
     });
   }
-  function host() { return window.SecSimNotesHost || { byLine: function () { return ""; }, user: function () { return ""; }, refresh: function () {}, projects: function () { return []; }, openProject: function () {} }; }
+  function host() { return window.SecSimNotesHost || { byLine: function () { return ""; }, user: function () { return ""; }, refresh: function () {}, projects: function () { return []; }, openProject: function () {}, notify: function () {} }; }
   function render() { host().refresh(); }
 
   // ---------- Editor dialog ----------
@@ -90,33 +90,55 @@
     saved[id] = note;
     try { store(saved); } catch (_) { return fail("Could not save the note in this browser."); }
     dlg.close(); render();
+    host().notify(base ? "Note saved" : "Note created", title);
   });
   $("noteCancel").addEventListener("click", function () { dlg.close(); });
   $("noteOpenProject").addEventListener("click", function () { var id = $("noteProject").value; if (!id) return; dlg.close(); host().openProject(id); });
   $("noteProject").addEventListener("change", function () { $("noteOpenProject").disabled = !$("noteProject").value; });
   $("noteDelete").addEventListener("click", function () { $("noteConfirm").hidden = false; $("noteConfirmYes").focus(); });
   $("noteConfirmNo").addEventListener("click", function () { $("noteConfirm").hidden = true; });
-  $("noteConfirmYes").addEventListener("click", function () { remove(editing); dlg.close(); });
+  $("noteConfirmYes").addEventListener("click", function () {
+    if (!remove(editing)) return fail("Could not delete the note in this browser.");
+    dlg.close(); render();
+    host().notify("Note deleted");
+  });
   function remove(id) {
     var saved = load();
     if (SAMPLES.some(function (s) { return s.id === id; })) saved[id] = null; else delete saved[id];
-    try { store(saved); } catch (_) { return fail("Could not delete the note in this browser."); }
-    render();
+    try { store(saved); } catch (_) { return false; }
+    return true;
   }
 
   // Trash button on a card: same confirmation, without opening the editor.
   var confirmDlg = document.createElement("dialog");
   confirmDlg.className = "app-dialog";
-  confirmDlg.innerHTML = '<h2>Delete note?</h2><p>Delete <strong id="noteDelName"></strong>? This cannot be undone.</p><div class="dialog-actions">' +
-    '<button class="ghost" type="button" id="noteDelNo">Cancel</button><button class="danger-button" type="button" id="noteDelYes">Delete note</button></div>';
+  confirmDlg.setAttribute("aria-labelledby", "noteDelTitle");
+  confirmDlg.innerHTML = '<h2 id="noteDelTitle">Delete note?</h2><p>Delete <strong id="noteDelName"></strong>? This cannot be undone.</p>' +
+    '<p class="dialog-error" id="noteDelError" role="alert" hidden></p><div class="dialog-actions">' +
+    '<button class="ghost" type="button" id="noteDelNo" autofocus>Cancel</button><button class="danger-button" type="button" id="noteDelYes">Delete note</button></div>';
   document.body.appendChild(confirmDlg);
   $("noteDelNo").addEventListener("click", function () { confirmDlg.close(); });
-  $("noteDelYes").addEventListener("click", function () { remove(confirmDlg.dataset.target); confirmDlg.close(); });
+  $("noteDelYes").addEventListener("click", function () {
+    if (!remove(confirmDlg.dataset.target)) {
+      $("noteDelError").textContent = "Could not delete the note in this browser.";
+      $("noteDelError").hidden = false;
+      return;
+    }
+    confirmDlg.close(); render();
+    host().notify("Note deleted");
+  });
 
   document.addEventListener("click", function (e) {
     var t = e.target;
     var del = t.closest && t.closest("[data-note-delete]");
-    if (del) { var n = byId(del.getAttribute("data-note-delete")); confirmDlg.dataset.target = n.id; $("noteDelName").textContent = n.title; confirmDlg.showModal(); return; }
+    if (del) {
+      var n = byId(del.getAttribute("data-note-delete"));
+      confirmDlg.dataset.target = n.id;
+      $("noteDelName").textContent = n.title;
+      $("noteDelError").hidden = true;
+      confirmDlg.showModal();
+      return;
+    }
     var c = t.closest && t.closest("[data-note]");
     if (c) { open(c.getAttribute("data-note")); return; }
     if (t.closest && t.closest("[data-note-new]")) open(null);

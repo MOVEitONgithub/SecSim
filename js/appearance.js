@@ -1,0 +1,155 @@
+// Decorative network map and orbital background.
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var motion = matchMedia("(prefers-reduced-motion: reduce)");
+  var width = 640, height = 300;
+  var canvases = Array.from(document.querySelectorAll("[data-architecture]")).map(function (canvas) {
+    return { canvas: canvas, ctx: canvas.getContext("2d"), preview: canvas.dataset.architecture === "preview" };
+  }).filter(function (surface) { return surface.ctx; });
+  var colors, galactic, frame, lastPaint = 0;
+  var packets = [
+    { points: [[93, 119], [179, 119], [179, 152], [306, 152], [416, 152], [416, 103], [527, 103]], period: 4600, offset: .17 },
+    { points: [[93, 204], [179, 204], [179, 152], [306, 152], [416, 152], [416, 205], [527, 205]], period: 5700, offset: .64 },
+    { points: [[527, 205], [416, 205], [416, 152], [306, 152]], period: 3800, offset: .29 }
+  ];
+  packets.forEach(function (packet) {
+    packet.lengths = packet.points.slice(1).map(function (point, i) {
+      return Math.hypot(point[0] - packet.points[i][0], point[1] - packet.points[i][1]);
+    });
+    packet.length = packet.lengths.reduce(function (total, length) { return total + length; }, 0);
+  });
+  var stars = Array.from({ length: 100 }, function (_, i) {
+    return { x: (i * 139.41 % 997) / 997, y: (i * i * 31.73 % 991) / 991, radius: i % 13 === 0 ? 1.8 : .85 };
+  });
+
+  function circle(ctx, x, y, radius) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  function trace(ctx, points) {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    points.slice(1).forEach(function (point) { ctx.lineTo(point[0], point[1]); });
+    ctx.stroke();
+  }
+  function drawPacket(ctx, packet, time, color) {
+    var points = packet.points;
+    var lengths = packet.lengths;
+    var remaining = ((time / packet.period + packet.offset) % 1) * packet.length;
+    var segment = 0;
+    while (segment < lengths.length - 1 && remaining > lengths[segment]) remaining -= lengths[segment++];
+    var start = points[segment], end = points[segment + 1], fraction = remaining / lengths[segment];
+    var x = start[0] + (end[0] - start[0]) * fraction, y = start[1] + (end[1] - start[1]) * fraction;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = .2;
+    circle(ctx, x, y, 9);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    circle(ctx, x, y, 3.4);
+    ctx.fill();
+  }
+  function node(ctx, x, y, label, accent) {
+    var halfWidth = label === "Firewall" ? 60 : 43;
+    ctx.fillStyle = colors.panel;
+    ctx.strokeStyle = accent;
+    ctx.beginPath();
+    ctx.roundRect(x - halfWidth, y - 23, 2 * halfWidth, 46, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = colors.text;
+    ctx.font = "20px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(label, x, y);
+  }
+  function drawNetwork(ctx, time, preview) {
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = colors.accent;
+    ctx.globalAlpha = .28;
+    ctx.setLineDash([5, 6]);
+    [201, 399].forEach(function (x) { trace(ctx, [[x, 36], [x, 264]]); });
+    ctx.setLineDash([]);
+    ctx.globalAlpha = .55;
+    packets.slice(0, 2).forEach(function (packet) { trace(ctx, packet.points); });
+    ctx.globalAlpha = 1;
+    packets.forEach(function (packet, i) { drawPacket(ctx, packet, time, i === 2 ? colors.secondary : colors.accent); });
+    if (preview) {
+      node(ctx, 93, 119, "WAN", colors.accent);
+      node(ctx, 93, 204, "VPN", colors.secondary);
+      node(ctx, 306, 152, "Firewall", colors.accent);
+      node(ctx, 527, 103, "App", colors.accent);
+      node(ctx, 527, 205, "Data", colors.secondary);
+    }
+  }
+  function drawOrbit(ctx, w, h, time) {
+    stars.forEach(function (star, i) {
+      ctx.globalAlpha = .32 + .34 * (1 + Math.sin(time / 1500 + i)) / 2;
+      ctx.fillStyle = i % 3 === 0 ? colors.accent : colors.secondary;
+      circle(ctx, star.x * w, star.y * h, star.radius);
+      ctx.fill();
+    });
+    ctx.save();
+    ctx.translate(w * .68, h * .48);
+    ctx.rotate(-.33);
+    ctx.strokeStyle = colors.accent;
+    ctx.globalAlpha = .42;
+    [0.36, 0.49, 0.63].forEach(function (radius) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * radius, h * radius * .7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+  function draw(surface, time) {
+    var canvas = surface.canvas, ctx = surface.ctx;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    var density = Math.min(devicePixelRatio || 1, 2);
+    var pixelsWide = Math.round(w * density), pixelsHigh = Math.round(h * density);
+    if (canvas.width !== pixelsWide || canvas.height !== pixelsHigh) {
+      canvas.width = pixelsWide;
+      canvas.height = pixelsHigh;
+    }
+    ctx.setTransform(pixelsWide / w, 0, 0, pixelsHigh / h, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (galactic) drawOrbit(ctx, w, h, time);
+    if (galactic && !surface.preview) return;
+    var scale = surface.preview ? w / width : Math.max(w / width, h / height) * .82;
+    ctx.translate((w - width * scale) / 2, (h - height * scale) / 2);
+    ctx.scale(scale, scale);
+    drawNetwork(ctx, time, surface.preview);
+  }
+  function paint(time) {
+    canvases.forEach(function (surface) { draw(surface, time); });
+  }
+  function animate(time) {
+    if (time - lastPaint >= 32) {
+      paint(time);
+      lastPaint = time;
+    }
+    frame = requestAnimationFrame(animate);
+  }
+  function refresh() {
+    cancelAnimationFrame(frame);
+    var style = getComputedStyle(root);
+    colors = {
+      accent: style.getPropertyValue("--accent").trim(),
+      secondary: style.getPropertyValue("--accent-2").trim(),
+      text: style.getPropertyValue("--text").trim(),
+      panel: style.getPropertyValue("--panel").trim()
+    };
+    galactic = root.dataset.theme.startsWith("galactic-");
+    paint(motion.matches ? 0 : performance.now());
+    if (!motion.matches && !document.hidden) frame = requestAnimationFrame(animate);
+  }
+  if (!canvases.length) return;
+  new MutationObserver(refresh).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  var preview = canvases.find(function (surface) { return surface.preview; });
+  if (preview) new ResizeObserver(refresh).observe(preview.canvas);
+  motion.addEventListener("change", refresh);
+  document.addEventListener("visibilitychange", refresh);
+  window.addEventListener("resize", refresh);
+  refresh();
+})();

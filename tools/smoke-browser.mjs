@@ -54,6 +54,15 @@ if (examples.length !== exampleCount) errors.push(`Expected ${exampleCount} exam
 await shot("01-projects");
 const saved = await evalJs(`(() => {
   document.querySelector('[data-project="new"]').click();
+  const dialog = document.getElementById('createProjectDialog');
+  if (!dialog.open) return false;
+  document.getElementById('cancelCreateProject').click();
+  if (dialog.open || document.querySelector('[data-project="custom-1"]')) return false;
+  document.querySelector('[data-project="new"]').click();
+  const form = document.getElementById('createProjectForm');
+  form.elements.projectName.value = 'Smoke test project';
+  form.requestSubmit();
+  if (dialog.open || document.getElementById('eventTitle').textContent !== 'Project created') return false;
   const field = document.querySelector('[data-path="company"]');
   if (!field || field.closest('.hidden')) return false;
   field.value = 'Smoke test project';

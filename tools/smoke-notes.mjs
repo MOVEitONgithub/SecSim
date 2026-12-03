@@ -65,7 +65,7 @@ await js(`document.getElementById('noteBody').value += ' My addition.'; document
 check(await js(`(JSON.parse(localStorage.getItem('secsim_notes_v1'))['note-badges'] || {}).body.includes('My addition.')`), "editing a sample note saves the edit");
 
 // Projects: a new project is also created last, with its creator.
-await js(`document.querySelector('[data-project="new"]').click(); true`); await sleep(300);
+await js(`document.querySelector('[data-project="new"]').click(); document.getElementById('createProjectForm').requestSubmit(); true`); await sleep(300);
 await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
 check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid .project-tile')], l = t[t.length - 1]; return l.querySelector('[data-project^="custom-"]') && l.querySelector('.card-by').textContent.startsWith('By ' + window.APP_CONFIG.USER_NAME); })()`), "a new project is created last and shows its creator");
 await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);

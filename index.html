@@ -4,32 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SecSim</title>
-<link rel="stylesheet" href="css/styles.css?v=20261203-themes">
+<link rel="stylesheet" href="css/styles.css?v=20261203-workspace">
 </head>
 <body>
+<canvas class="site-backdrop" data-architecture aria-hidden="true"></canvas>
 
 <section id="login">
-  <label class="theme-control login-theme">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option><option value="hacker">Hacker</option><option value="blueprint">Blueprint</option></select></label>
+  <label class="theme-control login-theme">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option><option value="hacker">Hacker</option><option value="blueprint">Blueprint</option><option value="galactic-dark">Galactic Dark</option><option value="galactic-bright">Galactic Bright</option></select></label>
   <div class="login-shell">
     <div class="login-brand">
-      <div class="scope-art" aria-hidden="true"></div>
       <h1 data-app-name>SecSim</h1>
       <p>Security architecture simulator</p>
+      <figure class="architecture-preview" aria-label="Illustration of a firewall connecting external traffic to internal applications and data">
+        <canvas data-architecture="preview" aria-hidden="true"></canvas>
+        <figcaption><span>External</span><span>Perimeter</span><span>Internal</span></figcaption>
+      </figure>
     </div>
     <form class="card" id="loginForm" autocomplete="off">
     <div class="logo" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>
     </div>
     <h2>Sign in</h2>
+    <p class="login-description">Open your project workspace.</p>
 
     <label for="user">Username</label>
-    <input id="user" name="user" autocomplete="off" autofocus>
+    <input id="user" name="user" autocomplete="username" aria-describedby="err" autofocus>
 
     <label for="pass">Password</label>
-    <input id="pass" name="pass" type="password" autocomplete="off">
+    <input id="pass" name="pass" type="password" autocomplete="current-password" aria-describedby="err">
 
     <button class="primary" type="submit">Sign in</button>
-    <div class="error" id="err" role="alert"></div>
+    <div class="error" id="err"></div>
     </form>
   </div>
 </section>
@@ -43,7 +48,7 @@
       <span data-app-name>SecSim</span>
     </div>
     <div class="hdr-right">
-      <label class="theme-control">Appearance <select data-theme-select><option value="light">Light</option><option value="dark">Dark</option><option value="hacker">Hacker</option><option value="blueprint">Blueprint</option></select></label>
+      <label class="theme-control">Appearance <select data-theme-select></select></label>
       <button class="ghost" id="projectsButton" type="button" hidden>Projects</button>
       <button class="ghost logout" id="logout" type="button">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m12-9h5a1 1 0 011 1v16a1 1 0 01-1 1h-5"/></svg>
@@ -101,6 +106,37 @@
   </footer>
 </section>
 
+<div class="sr-only" id="eventStatus" role="status" aria-atomic="true"></div>
+<div class="event-popup" id="eventPopup" hidden>
+  <div class="event-message">
+    <strong id="eventTitle"></strong>
+    <span id="eventDetail"></span>
+  </div>
+  <button class="ghost event-dismiss" type="button" id="dismissEvent" aria-label="Dismiss notification">×</button>
+</div>
+
+<dialog class="app-dialog" id="createProjectDialog" aria-labelledby="createProjectTitle">
+  <h2 id="createProjectTitle">New project</h2>
+  <form class="project-form" id="createProjectForm">
+    <label>Project name <span>(optional)</span><input name="projectName" autofocus></label>
+    <label>Company <span>(optional)</span><input name="company"></label>
+    <p class="dialog-error" id="createProjectError" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button class="ghost" id="cancelCreateProject" type="button">Cancel</button>
+      <button class="primary" type="submit">Create project</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="app-dialog" id="logoutDialog" aria-labelledby="logoutTitle" aria-describedby="logoutMessage">
+  <h2 id="logoutTitle">Log out?</h2>
+  <p id="logoutMessage">You’ll return to the sign-in screen.</p>
+  <form class="dialog-actions" method="dialog">
+    <button class="ghost" type="submit" autofocus>Cancel</button>
+    <button class="primary" id="confirmLogout" type="button">Log out</button>
+  </form>
+</dialog>
+
 <dialog class="app-dialog" id="clearDateDialog" aria-labelledby="clearDateTitle">
   <h2 id="clearDateTitle">Clear the creation date?</h2>
   <p>The date will no longer show on this project's card on the dashboard. You can pick a date again at any time. The card keeps its place in the list.</p>
@@ -108,6 +144,15 @@
     <button class="ghost" type="button" id="clearDateNo" autofocus>Cancel</button>
     <button class="danger-button" type="button" id="clearDateYes">Clear date</button>
   </div>
+</dialog>
+
+<dialog class="app-dialog" id="removeLayoutDialog" aria-labelledby="removeLayoutTitle" aria-describedby="removeLayoutMessage">
+  <h2 id="removeLayoutTitle">Remove the channel layout?</h2>
+  <p id="removeLayoutMessage">The block diagram will use the automatic zone layout.</p>
+  <form class="dialog-actions" method="dialog">
+    <button class="ghost" type="submit" autofocus>Cancel</button>
+    <button class="danger-button" id="confirmRemoveLayout" type="button">Remove layout</button>
+  </form>
 </dialog>
 
 <dialog class="app-dialog" id="deleteProjectDialog" aria-labelledby="deleteProjectTitle" aria-describedby="deleteProjectMessage">
@@ -127,7 +172,8 @@
 <script src="js/vendor/jspdf.umd.min.js"></script>
 <script src="js/vendor/pptxgen.bundle.js"></script>
 <script src="js/report.js?v=20261203"></script>
-<script src="js/notes.js?v=20261203"></script>
-<script src="js/app.js?v=20261203-themes"></script>
+<script src="js/notes.js?v=20261203-workspace"></script>
+<script src="js/app.js?v=20261203-workspace"></script>
+<script src="js/appearance.js?v=20261203-workspace"></script>
 </body>
 </html>
