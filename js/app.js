@@ -155,6 +155,7 @@
     started = true;
     if (!CAT) return;
     projects = loadProjects();
+    try { if (localStorage.getItem("secsim_card_view") === "list") cardView = "list"; } catch (_) {}
     $("projectsButton").addEventListener("click", showProjects);
     $("saveProject").addEventListener("click", function () {
       if (save()) notify("Project saved");
@@ -230,6 +231,13 @@
     $("projectCards").addEventListener("input", function (e) { if (e.target.id === "cardSearch") { cardQuery = e.target.value; applyCardFilter(); } });
     $("projectCards").addEventListener("change", function (e) { if (e.target.id === "cardFilter") { cardType = e.target.value; applyCardFilter(); } });
     $("projectCards").addEventListener("click", function (e) {
+      var view = e.target.closest("button[data-card-view]");
+      if (view) {
+        cardView = view.dataset.cardView;
+        applyCardView();
+        try { localStorage.setItem("secsim_card_view", cardView); } catch (_) {}
+        return;
+      }
       var remove = e.target.closest("button[data-delete-project]");
       if (remove) {
         dialog.dataset.project = remove.dataset.deleteProject;
@@ -267,7 +275,7 @@
     window.scrollTo(0, 0);
     $("welcome").focus();
   }
-  // Centered create buttons, then one grid: project cards followed by note cards (no groups, no headings).
+  // Centered create buttons, then projects and notes in the selected layout.
   function renderCards() {
     var html = '<div class="create-row">' +
       '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>' +
@@ -296,19 +304,31 @@
     items.sort(function (x, y) { return Date.parse(x.t) - Date.parse(y.t); });
     cardItems = items;
     $("projectCards").innerHTML = html + searchBar() + '<div class="project-grid" id="cardGrid"></div>';
+    applyCardView();
     applyCardFilter();
   }
-  // ---- Search and type filter (Projects / Notes). Only the grid re-renders while typing, so focus is kept. ----
-  var cardItems = [], cardQuery = "", cardType = "all";
+  // Only the results re-render while typing, so the search field keeps focus.
+  var cardItems = [], cardQuery = "", cardType = "all", cardView = "grid";
   function searchText(parts) { return parts.filter(Boolean).join(" ").toLowerCase(); }
   function resetCardFilter() { cardQuery = ""; cardType = "all"; }
   function searchBar() {
     return '<div class="search-row" role="search"><div class="search-box">' +
       '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
       '<input type="search" id="cardSearch" placeholder="Search projects and notes" aria-label="Search projects and notes" autocomplete="off" value="' + esc(cardQuery) + '"></div>' +
-      '<select id="cardFilter" aria-label="Show">' + [["all", "All items"], ["project", "Projects only"], ["note", "Notes only"]].map(function (o) {
+      '<div class="card-controls"><select id="cardFilter" aria-label="Show">' + [["all", "All items"], ["project", "Projects only"], ["note", "Notes only"]].map(function (o) {
         return '<option value="' + o[0] + '"' + (cardType === o[0] ? " selected" : "") + ">" + o[1] + "</option>";
-      }).join("") + '</select><span class="muted" id="cardCount" role="status"></span></div>';
+      }).join("") + '</select><div class="card-view-switch" role="group" aria-label="Results view">' +
+      '<button class="ghost" type="button" data-card-view="grid" aria-label="Grid view" title="Grid view" aria-controls="cardGrid">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>' +
+      '<button class="ghost" type="button" data-card-view="list" aria-label="List view" title="List view" aria-controls="cardGrid">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>' +
+      '</div></div><span class="muted" id="cardCount" role="status"></span></div>';
+  }
+  function applyCardView() {
+    $("cardGrid").classList.toggle("list-view", cardView === "list");
+    $("projectCards").querySelectorAll("[data-card-view]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.dataset.cardView === cardView));
+    });
   }
   function applyCardFilter() {
     var grid = $("cardGrid");

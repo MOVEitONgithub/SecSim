@@ -61,6 +61,19 @@ await filter("project");
 check((await tiles()) === NP && (await tiles(".note-tile")) === 0, "Projects only: every project card, no notes");
 await filter("note");
 check((await tiles()) === NN && (await tiles(":not(.note-tile)")) === 0, "Notes only: every note card, no projects");
+check(await js(`(() => {
+  const grid = document.getElementById('cardGrid');
+  const gridView = document.querySelector('[data-card-view="grid"]');
+  const listView = document.querySelector('[data-card-view="list"]');
+  const firstNote = grid.querySelector('[data-note]');
+  if ([gridView, listView].some(button => !button.querySelector('svg') || button.textContent.trim())) return false;
+  if (gridView.getAttribute('aria-pressed') !== 'true') return false;
+  listView.querySelector('path').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  if (listView.getAttribute('aria-pressed') !== 'true' || getComputedStyle(grid).gridTemplateColumns.includes(' ') ||
+      grid.querySelector('[data-note]') !== firstNote || document.getElementById('cardFilter').value !== 'note') return false;
+  gridView.click();
+  return gridView.getAttribute('aria-pressed') === 'true' && !grid.classList.contains('list-view');
+})()`), "Grid and List use icons, indicate selection, and keep the current filter and results");
 await filter("all");
 check((await tiles()) === NP + NN, "All items: every card");
 await search("hairpin");
@@ -92,25 +105,30 @@ await filter("project"); await search("zzzzqq");
 // Create a note.
 await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);
 check(await js(`document.querySelector('.note-dialog').open`), "New note opens the editor");
-check(await js(`document.getElementById('noteFormat').value === 'plain' && document.getElementById('notePreview').hidden`), "New notes start in Plain text");
+check(await js(`!document.getElementById('notePreview').hidden && document.getElementById('noteBody').hidden && !document.getElementById('noteFormat')`), "New notes open in Markdown preview with no format dropdown");
 check(await js(`(() => {
-  const format = document.getElementById('noteFormat');
+  const toggle = document.getElementById('noteViewToggle');
   const body = document.getElementById('noteBody');
-  const setFormat = (value) => { format.value = value; format.dispatchEvent(new Event('change')); };
-  setFormat('markdown');
+  const preview = document.getElementById('notePreview');
+  const frame = preview.getBoundingClientRect();
+  toggle.click();
+  const editorFrame = body.getBoundingClientRect();
+  if (!preview.hidden || body.hidden || document.activeElement !== body || toggle.textContent !== 'Preview' ||
+      frame.width !== editorFrame.width || frame.height !== editorFrame.height) return false;
   const paragraph = String.fromCharCode(10, 10);
   const image = '![Example diagram](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)';
-  body.value = '# Review' + paragraph + '**Line one** <span>Line two</span>' + paragraph + image;
-  body.dispatchEvent(new Event('input'));
-  const preview = document.getElementById('noteRendered');
+  const draft = '# Review' + paragraph + '**Line one** <span>Line two</span>' + paragraph + image;
+  body.value = draft;
+  toggle.click();
+  if (preview.hidden || !body.hidden || toggle.textContent !== 'Edit') return false;
   if (preview.querySelector('h1')?.textContent !== 'Review' || !preview.querySelector('strong') ||
       preview.querySelector('img')?.alt !== 'Example diagram' ||
       preview.querySelector('span') || !preview.textContent.includes('<span>Line two</span>')) return false;
-  setFormat('plain');
-  if (!document.getElementById('notePreview').hidden || !body.value.startsWith('# Review')) return false;
-  setFormat('markdown');
-  return !document.getElementById('notePreview').hidden;
-})()`), "Markdown previews headings, emphasis, and images, keeps raw HTML as text, and preserves the draft when changing formats");
+  toggle.click();
+  const preserved = body.value === draft;
+  toggle.click();
+  return preserved;
+})()`), "Edit and Preview share one panel and preserve the draft. Markdown renders headings, emphasis, and images, and keeps raw HTML as text");
 await js(`document.getElementById('noteTitle').value='My test note'; document.getElementById('noteTags').value='test, demo';
   document.getElementById('noteProject').value='medium-law'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
 check((await count('[data-note]')) === NN + 1, "saving adds the note card, even though a search was active");
@@ -120,7 +138,8 @@ check(await js(`(() => { const t = [...document.querySelectorAll('.project-grid 
 
 // Edit a sample note.
 await js(`document.querySelector('[data-note="note-badges"]').click(); true`); await sleep(200);
-await js(`document.getElementById('noteBody').value += ' My addition.'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
+check(await js(`!document.getElementById('notePreview').hidden && document.getElementById('notePreview').textContent.trim().length > 0`), "Bundled notes also open in Markdown preview");
+await js(`document.getElementById('noteViewToggle').click(); document.getElementById('noteBody').value += ' My addition.'; document.getElementById('noteForm').requestSubmit(); true`); await sleep(200);
 check(await js(`(JSON.parse(localStorage.getItem('secsim_notes_v1'))['note-badges'] || {}).body.includes('My addition.')`), "editing a sample note saves the edit");
 
 // Projects: a new project is also created last, with its creator.
@@ -139,16 +158,26 @@ await js(`document.getElementById('noteDelYes').click(); true`); await sleep(150
 check((await count('[data-note="note-meeting"]')) === 0, "Confirm deletes the note");
 
 // Persistence across a reload.
+await js(`document.querySelector('[data-card-view="list"]').click(); true`);
+await js(`(() => {
+  const notes = JSON.parse(localStorage.getItem('secsim_notes_v1'));
+  Object.values(notes).find(note => note?.title === 'My test note').format = 'plain';
+  localStorage.setItem('secsim_notes_v1', JSON.stringify(notes));
+  return true;
+})()`);
 await send("Page.reload"); await sleep(900);
 await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
+check(await js(`document.querySelector('[data-card-view="list"]').getAttribute('aria-pressed') === 'true' && document.getElementById('cardGrid').classList.contains('list-view')`), "List view is remembered after reload");
+await js(`document.querySelector('[data-card-view="grid"]').click(); true`);
 check((await count('[data-note]')) === NN + 1 && (await count('[data-note="note-meeting"]')) === 0 && (await count('[data-project^="custom-"]')) === 1, "notes and the new project persist after reload (2 notes added, 1 deleted)");
 check(await js(`(() => {
   [...document.querySelectorAll('[data-note]')].find(button => button.querySelector('strong')?.textContent === 'My test note').click();
-  const retained = document.getElementById('noteFormat').value === 'markdown' &&
-    document.getElementById('noteRendered').querySelector('h1')?.textContent === 'Review';
+  const preview = document.getElementById('notePreview');
+  const retained = !preview.hidden && document.getElementById('noteBody').hidden &&
+    preview.querySelector('h1')?.textContent === 'Review';
   document.getElementById('noteCancel').click();
   return retained;
-})()`), "Saved Markdown notes reopen with their live preview");
+})()`), "Notes saved with the old Plain text setting reopen in Markdown preview");
 if (shotPath) {
   const m = await send("Page.getLayoutMetrics");
   const r = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(Math.ceil(m.result.cssContentSize.height), 6000), scale: 1 } });

@@ -66,10 +66,12 @@
   });
 
   var width = 640, height = 300;
-  var canvases = Array.from(document.querySelectorAll("[data-architecture]")).map(function (canvas) {
+  var login = document.getElementById("login");
+  var canvases = Array.from(login.querySelectorAll("[data-architecture]")).map(function (canvas) {
     return { canvas: canvas, ctx: canvas.getContext("2d"), preview: canvas.dataset.architecture === "preview" };
   }).filter(function (surface) { return surface.ctx; });
-  var colors, galactic, frame, lastPaint = 0;
+  var colors, theme, frame, lastPaint = 0;
+  var codeGlyphs = "0123456789ABCDEF+-<>={}[]";
   var packets = [
     { points: [[93, 119], [179, 119], [179, 152], [306, 152], [416, 152], [416, 103], [527, 103]], period: 4600, offset: .17 },
     { points: [[93, 204], [179, 204], [179, 152], [306, 152], [416, 152], [416, 205], [527, 205]], period: 5700, offset: .64 },
@@ -84,6 +86,26 @@
   var stars = Array.from({ length: 100 }, function (_, i) {
     return { x: (i * 139.41 % 997) / 997, y: (i * i * 31.73 % 991) / 991, radius: i % 13 === 0 ? 1.8 : .85 };
   });
+  var meshNodes = [
+    [.03, .12], [.17, .23], [.32, .08], [.46, .19], [.55, .05],
+    [.68, .24], [.84, .11], [.97, .29], [.07, .49], [.23, .46],
+    [.42, .62], [.61, .46], [.78, .55], [.93, .64], [.03, .83],
+    [.18, .93], [.36, .81], [.53, .92], [.71, .79], [.94, .94]
+  ];
+  var meshLinks = [
+    [0, 1], [0, 8], [1, 2], [1, 8], [1, 9], [2, 3], [2, 9], [3, 4], [3, 5], [3, 10], [4, 5],
+    [5, 6], [5, 11], [6, 7], [6, 12], [7, 13], [8, 9], [8, 14], [9, 10], [9, 15], [10, 11],
+    [10, 16], [10, 17], [11, 12], [11, 18], [12, 13], [12, 18], [13, 19], [14, 15], [15, 16],
+    [16, 17], [17, 18], [18, 19]
+  ];
+  var radarContacts = [[.22, -.53], [.5, .26], [-.57, .33], [.64, -.38], [-.18, -.72], [-.31, .46]];
+  var blueprintTraces = [
+    [[.02, .18], [.21, .18], [.21, .1], [.38, .1], [.38, .22], [.52, .22]],
+    [[.54, .1], [.7, .1], [.7, .17], [.88, .17], [.88, .31], [.98, .31]],
+    [[.03, .48], [.12, .48], [.12, .65], [.28, .65], [.28, .76], [.43, .76]],
+    [[.57, .83], [.72, .83], [.72, .67], [.9, .67], [.9, .53], [.98, .53]],
+    [[.1, .93], [.33, .93], [.33, .86], [.49, .86], [.49, .92], [.89, .92]]
+  ];
 
   function circle(ctx, x, y, radius) {
     ctx.beginPath();
@@ -126,7 +148,7 @@
     ctx.textBaseline = "middle";
     ctx.fillText(label, x, y);
   }
-  function drawNetwork(ctx, time, preview) {
+  function drawNetwork(ctx, time) {
     ctx.lineWidth = 1.2;
     ctx.strokeStyle = colors.accent;
     ctx.globalAlpha = .28;
@@ -137,13 +159,123 @@
     packets.slice(0, 2).forEach(function (packet) { trace(ctx, packet.points); });
     ctx.globalAlpha = 1;
     packets.forEach(function (packet, i) { drawPacket(ctx, packet, time, i === 2 ? colors.secondary : colors.accent); });
-    if (preview) {
-      node(ctx, 93, 119, "WAN", colors.accent);
-      node(ctx, 93, 204, "VPN", colors.secondary);
-      node(ctx, 306, 152, "Firewall", colors.accent);
-      node(ctx, 527, 103, "App", colors.accent);
-      node(ctx, 527, 205, "Data", colors.secondary);
+    node(ctx, 93, 119, "WAN", colors.accent);
+    node(ctx, 93, 204, "VPN", colors.secondary);
+    node(ctx, 306, 152, "Firewall", colors.accent);
+    node(ctx, 527, 103, "App", colors.accent);
+    node(ctx, 527, 205, "Data", colors.secondary);
+  }
+  function drawMesh(ctx, w, h, time) {
+    var points = meshNodes.map(function (point, i) {
+      return [point[0] * w + Math.sin(time / 3100 + i) * 14, point[1] * h + Math.cos(time / 3700 + i) * 12];
+    });
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = colors.accent;
+    ctx.globalAlpha = .35;
+    meshLinks.forEach(function (link) { trace(ctx, [points[link[0]], points[link[1]]]); });
+    ctx.fillStyle = colors.accent;
+    points.forEach(function (point, i) {
+      ctx.globalAlpha = .09;
+      circle(ctx, point[0], point[1], 8 + 3 * Math.sin(time / 1350 + i));
+      ctx.fill();
+      ctx.globalAlpha = .65;
+      circle(ctx, point[0], point[1], 2.8);
+      ctx.fill();
+    });
+    ctx.fillStyle = colors.secondary;
+    ctx.globalAlpha = .8;
+    meshLinks.forEach(function (link, i) {
+      if (i % 4) return;
+      var start = points[link[0]], end = points[link[1]];
+      var progress = (time / 7900 + i * .27) % 1;
+      circle(ctx, start[0] + (end[0] - start[0]) * progress, start[1] + (end[1] - start[1]) * progress, 3);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function drawRadar(ctx, w, h, time) {
+    var x = w * .25, y = h * .43, radius = Math.min(w, h) * .45;
+    var turn = 2 * Math.PI;
+    var angle = (time % 10400) / 10400 * turn - 1.3;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = colors.accent;
+    ctx.globalAlpha = .32;
+    [.25, .5, .75, 1].forEach(function (ring) {
+      circle(ctx, x, y, radius * ring);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = .2;
+    trace(ctx, [[x - radius, y], [x + radius, y]]);
+    trace(ctx, [[x, y - radius], [x, y + radius]]);
+    ctx.globalAlpha = 1;
+    var sweep = ctx.createConicGradient(angle - Math.PI / 3, x, y);
+    sweep.addColorStop(0, "transparent");
+    sweep.addColorStop(1 / 6, colors.accent + "62");
+    sweep.addColorStop(1 / 6, "transparent");
+    sweep.addColorStop(1, "transparent");
+    ctx.fillStyle = sweep;
+    circle(ctx, x, y, radius);
+    ctx.fill();
+    ctx.globalAlpha = .8;
+    trace(ctx, [[x, y], [x + Math.cos(angle) * radius, y + Math.sin(angle) * radius]]);
+    ctx.fillStyle = colors.secondary;
+    radarContacts.forEach(function (contact) {
+      var bearing = Math.atan2(contact[1], contact[0]);
+      var sinceSweep = (angle - bearing + turn) % turn;
+      ctx.globalAlpha = .27 + .62 * Math.exp(-2.5 * sinceSweep);
+      circle(ctx, x + radius * contact[0], y + radius * contact[1], 3);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function drawBlueprint(ctx, w, h, time) {
+    ctx.strokeStyle = colors.accent;
+    ctx.fillStyle = colors.panel;
+    ctx.lineWidth = 1.3;
+    blueprintTraces.forEach(function (route, i) {
+      var points = route.map(function (point) { return [point[0] * w, point[1] * h]; });
+      ctx.globalAlpha = .37;
+      trace(ctx, points);
+      ctx.globalAlpha = .8;
+      ctx.setLineDash([7, 29]);
+      ctx.lineDashOffset = -((time / 40 + i * 12) % 36);
+      trace(ctx, points);
+      ctx.setLineDash([]);
+      [points[0], points[points.length - 1]].forEach(function (point) {
+        ctx.fillRect(point[0] - 4, point[1] - 4, 8, 8);
+        ctx.strokeRect(point[0] - 4, point[1] - 4, 8, 8);
+      });
+    });
+    ctx.globalAlpha = .34;
+    for (var x = 24; x < w - 16; x += 24) {
+      var tick = x % 96 === 0 ? 11 : 5;
+      trace(ctx, [[x, 14], [x, 14 + tick]]);
+      trace(ctx, [[x, h - 14], [x, h - 14 - tick]]);
     }
+    ctx.globalAlpha = 1;
+  }
+  function drawCodeRain(ctx, w, h, time) {
+    var columnWidth = 16, lineHeight = 15;
+    ctx.font = "13px Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (var column = 0, x = 8; x < w; column++, x += columnWidth) {
+      var trail = 9 + (column * 13 % 17);
+      var speed = 28 + (column * 29 % 57);
+      var travel = h + trail * lineHeight;
+      var distance = (column * 181.7 % travel) + time * speed / 1000;
+      var head = distance % travel;
+      var step = Math.floor(distance / lineHeight);
+      for (var offset = 0; offset < trail; offset++) {
+        var y = head - offset * lineHeight;
+        if (y < -lineHeight || y > h + lineHeight) continue;
+        var glyph = Math.abs((step - offset) * 7 + column * 23) % codeGlyphs.length;
+        ctx.fillStyle = offset === 0 ? colors.text : colors.accent;
+        ctx.globalAlpha = offset === 0 ? .95 : .66 * (1 - offset / trail) ** 1.6;
+        ctx.fillText(codeGlyphs[glyph], x, y);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   function drawOrbit(ctx, w, h, time) {
     stars.forEach(function (star, i) {
@@ -170,6 +302,14 @@
     ctx.restore();
     ctx.globalAlpha = 1;
   }
+  var loginBackgrounds = {
+    light: drawMesh,
+    dark: drawRadar,
+    blueprint: drawBlueprint,
+    hacker: drawCodeRain,
+    "galactic-dark": drawOrbit,
+    "galactic-bright": drawOrbit
+  };
   function draw(surface, time) {
     var canvas = surface.canvas, ctx = surface.ctx;
     var w = canvas.clientWidth, h = canvas.clientHeight;
@@ -182,12 +322,15 @@
     }
     ctx.setTransform(pixelsWide / w, 0, 0, pixelsHigh / h, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    if (galactic) drawOrbit(ctx, w, h, time);
-    if (galactic && !surface.preview) return;
-    var scale = surface.preview ? w / width : Math.max(w / width, h / height) * .82;
+    if (!surface.preview) {
+      (loginBackgrounds[theme] || drawRadar)(ctx, w, h, time);
+      return;
+    }
+    if (theme.startsWith("galactic-")) drawOrbit(ctx, w, h, time);
+    var scale = w / width;
     ctx.translate((w - width * scale) / 2, (h - height * scale) / 2);
     ctx.scale(scale, scale);
-    drawNetwork(ctx, time, surface.preview);
+    drawNetwork(ctx, time);
   }
   function paint(time) {
     canvases.forEach(function (surface) { draw(surface, time); });
@@ -201,6 +344,7 @@
   }
   function refresh() {
     cancelAnimationFrame(frame);
+    if (document.hidden || login.classList.contains("hidden")) return;
     var style = getComputedStyle(root);
     colors = {
       accent: style.getPropertyValue("--accent").trim(),
@@ -208,13 +352,15 @@
       text: style.getPropertyValue("--text").trim(),
       panel: style.getPropertyValue("--panel").trim()
     };
-    galactic = root.dataset.theme.startsWith("galactic-");
+    theme = root.dataset.theme;
     var animated = animationSetting.checked && !motion.matches;
     paint(animated ? performance.now() : 0);
-    if (animated && !document.hidden) frame = requestAnimationFrame(animate);
+    if (animated) frame = requestAnimationFrame(animate);
   }
   if (!canvases.length) return;
-  new MutationObserver(refresh).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-animations"] });
+  var observer = new MutationObserver(refresh);
+  observer.observe(root, { attributes: true, attributeFilter: ["data-theme", "data-animations"] });
+  observer.observe(login, { attributes: true, attributeFilter: ["class"] });
   var preview = canvases.find(function (surface) { return surface.preview; });
   if (preview) new ResizeObserver(refresh).observe(preview.canvas);
   motion.addEventListener("change", refresh);
