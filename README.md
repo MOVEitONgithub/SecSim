@@ -38,6 +38,22 @@ No build step, no backend, no install.
 
 You can also host it on GitHub Pages: enable Pages for the repository root.
 
+### Optional: AI project assistant (needs the local server)
+
+A chat icon on the **Projects** page lets you describe a project in plain language and have it created, changed or deleted. **Every create, modify or delete opens a confirmation pop-up first; nothing changes until you click Confirm.**
+
+1. Copy `.env_example` to `.env` and set `OPENAI_API_KEY=...`. `.env` is git-ignored; never commit it.
+2. Run `node tools/serve.mjs` in the project folder (Node.js 18+, no installs).
+3. Open http://localhost:8787 (not the file directly), log in, and click the chat icon at the bottom right.
+
+Why a local server: a browser cannot read `.env`, and a key placed in page JavaScript would be visible to anyone. The server keeps the key on your machine and forwards only the assistant's requests to OpenAI. It listens on 127.0.0.1 only, refuses other websites' requests, and never serves dot-files such as `.env` or `.git`. On GitHub Pages or `file://`, the assistant shows how to start it, and everything else works as before.
+
+Cost and tokens:
+- The default model is `gpt-4o-mini`; change it with `OPENAI_MODEL` in `.env`.
+- Each request sends a short fixed instruction, a one-line index of your projects, full details only of the projects your message names, and the last few messages. Answers come back as strict JSON with a length cap.
+- A typical "create a project" request used about 1,200 input and 180 output tokens in testing. Each reply shows its token count.
+- The assistant may only use catalog product IDs and tool categories, and it never invents vendor facts. Unknown server sizes are left empty and flagged in the pop-up.
+
 ### About the login
 
 The login is a **client-side demo gate only. It is not security.** The credentials are visible in `config.js` to anyone who opens the page source. Never use SecSim to protect real customer data, and do not enter confidential customer details on a shared or public deployment. Your entries are stored only in your own browser (`localStorage`).

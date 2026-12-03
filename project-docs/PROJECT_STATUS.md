@@ -12,6 +12,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Step 3 (Traffic paths: hairpins, hops/latency/TLS-inspection measures, bypass matrix, certificate pinning): **done.**
 - Step 4 (Block diagram laid out like the owner's three-channel slide, deployment diagram showing real cabling, slide added as example 4): **done.**
 - Tab 7 downloads the active project as a PDF or PowerPoint presentation. The attack replay includes a live two-lane readout and honours reduced-motion preferences.
+- AI project assistant (chat icon on the Projects page; OpenAI via a local proxy; confirmation pop-up before every create, modify or delete): **done.**
 - Further simulator specifications are pending.
 
 ## Done
@@ -50,6 +51,20 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 3. Then your further specifications for the full simulation.
 
 ## Decisions (dated)
+- **2026-12-02:** The AI assistant runs through a local proxy, `tools/serve.mjs`, not in the browser.
+  - A browser cannot read `.env`, and a key in page JavaScript would be public on GitHub Pages.
+  - The proxy binds to 127.0.0.1, rejects other origins and never serves dot-files.
+  - The static app still needs no backend; the assistant is optional.
+- **2026-12-02:** The assistant only *proposes* actions as strict JSON (Structured Outputs). `js/chat.js` validates them against the catalog and shows a confirmation pop-up; only Confirm calls the project API.
+- **2026-12-02:** Default model is `gpt-4o-mini`, configurable with `OPENAI_MODEL`.
+  - OpenAI's pricing page lists it at $0.15 / $0.60 per 1M input/output tokens; it is in the Chat Completions model list, supports strict `json_schema`, and has no reasoning-token overhead.
+  - Cheaper per-token models listed there (`gpt-5-nano`, `gpt-6-luna`) are untested with this schema.
+- **2026-12-02:** Token budget:
+  - The static prefix (fixed instructions plus schema) comes first, so OpenAI's automatic prompt caching can apply.
+  - Context is a one-line-per-project index, plus full details only for projects named in the message (at most 2).
+  - The last 6 messages are sent, with assistant turns stored as their short reply only.
+  - Output is capped by `max_completion_tokens` (1,200 by default) at temperature 0.2.
+  - Measured: about 1,183 in / 183 out tokens for a create request, roughly $0.0003.
 - **2026-11-27:** Plain HTML/CSS/JS with no build step (as you specified). Streamlit was not considered necessary.
 - **2026-11-27:** The catalog stays in `data/catalog.json`. Browsers block `fetch()` of local files over `file://`, so `tools/build-data.mjs` validates the JSON and generates `data/bundle.js`, which the page loads. JSON remains the source of truth.
 - **2026-11-27:** The proposed lane **keeps all current tools** unless marked "Retired". This keeps comparisons fair: the proposal can never look better simply because existing controls were dropped.
@@ -75,6 +90,7 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Forcepoint DLP docs are at **10.4**. The management server is Windows Server 2016/2019/2022. SQL Server Standard/Enterprise **cannot** reside on the management server; SQL Express can.
 
 ## Open questions for you
+- AI assistant: should it also be able to edit the channel layout, cabling or hardware placement? It currently edits project details, zones, servers, devices, current tools and proposed products.
 1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
 2. Do you want named vendor products as "current tools" (for example "Customer already has Palo Alto NGFW"), or keep generic categories?
 3. Do you have a Forcepoint, Palo Alto or CrowdStrike support login? Several gaps (Falcon sensor sizing, the DLP Certified Product Matrix) are behind vendor logins.
@@ -136,9 +152,15 @@ The full live list is on the app's **Sources & catalog** tab.
   - In the current lane, the "SaaS" flows also carry agent and pinned-app traffic for the pinning analysis.
 
 ## How to run
-Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
+Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`. For the AI assistant, put `OPENAI_API_KEY` in `.env`, run `node tools/serve.mjs` and open http://localhost:8787.
 
 ## Changelog
+- **2026-12-02:** AI project assistant:
+  - A chat icon on the Projects page only, opening a chat panel.
+  - The assistant proposes create, modify or delete actions, and a confirmation pop-up lists each change, with warnings for anything invalid.
+  - New `tools/serve.mjs` (local server and OpenAI proxy) and `js/chat.js`, plus `window.SecSimProjects` (project API in `app.js`) and `secsim:view` events.
+  - New `tools/smoke-chat.mjs`, a 15-check browser test with mocked AI replies (zero API cost).
+  - `.env_example` now documents `OPENAI_MODEL` and `OPENAI_MAX_OUTPUT_TOKENS`.
 - **2026-11-27:** Added offline project reports in tab 7 and an outcome-coloured attack replay with per-step progress.
 - **2026-11-27:** Step 4:
   - New slide-style block-diagram renderer (`renderLogical`) and channel-layout model (`logicalModel`) with gap resolution.

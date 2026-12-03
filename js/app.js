@@ -35,6 +35,7 @@
     loginEl.classList.toggle("hidden", loggedIn);
     appEl.classList.toggle("hidden", !loggedIn);
     if (loggedIn) { initApp(); showProjects(); }
+    else document.dispatchEvent(new CustomEvent("secsim:view", { detail: "login" }));
   }
   function remember(v) { try { v ? sessionStorage.setItem(SESSION_KEY, "1") : sessionStorage.removeItem(SESSION_KEY); } catch (e) {} }
   function remembered() { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch (e) { return false; } }
@@ -121,6 +122,54 @@
   }
   var $ = function (id) { return document.getElementById(id); };
 
+  // ---------------- Project API for the AI assistant (js/chat.js) ----------------
+  // The assistant only PROPOSES changes. js/chat.js shows a confirmation pop-up and calls these
+  // functions only after the user confirms. Each call persists immediately and throws on failure.
+  function projectIds() {
+    var ids = EX.filter(function (ex) { return projects[ex.id] !== null; }).map(function (ex) { return ex.id; });
+    Object.keys(projects).forEach(function (id) { if (projects[id] && ids.indexOf(id) < 0) ids.push(id); });
+    return ids;
+  }
+  function projectState(id) {
+    if (projects[id] === null) return null;
+    var ex = EX.find(function (e) { return e.id === id; });
+    var st = projects[id] || (ex ? stateFromExample(ex) : null);
+    return st ? JSON.parse(JSON.stringify(st)) : null;
+  }
+  window.SecSimProjects = {
+    catalog: function () { return CAT; },
+    defaultComponents: function (pid) { return IDX && IDX.products[pid] ? M.defaultComponents(IDX.products[pid]) : []; },
+    blank: blankState,
+    list: function () {
+      return projectIds().map(function (id) {
+        var st = projectState(id), ex = EX.find(function (e) { return e.id === id; });
+        return { id: id, name: st.customer.projectName || (ex ? defaultProjectName(ex) : "Untitled project"), company: st.customer.company || "", example: !!ex };
+      });
+    },
+    get: projectState,
+    create: function (st) {
+      var n = 1;
+      while (projects["custom-" + n] !== undefined) n++;
+      var id = "custom-" + n, next = Object.assign({}, projects);
+      next[id] = st;
+      persistProjects(next); projects = next; showProjects();
+      return id;
+    },
+    update: function (id, st) {
+      if (projectState(id) === null) throw new Error("Project not found: " + id);
+      var next = Object.assign({}, projects);
+      next[id] = st;
+      persistProjects(next); projects = next;
+      if (state && projects[id] === st) state = st;
+      showProjects();
+    },
+    remove: function (id) {
+      var next = Object.assign({}, projects);
+      if (EX.some(function (ex) { return ex.id === id; })) next[id] = null; else delete next[id];
+      persistProjects(next); projects = next; showProjects();
+    }
+  };
+
   // ---------------- App init and tabs ----------------
   function initApp() {
     if (started) return;
@@ -188,6 +237,7 @@
       '<button class="project-card new-project" type="button" data-project="new"><span class="project-plus" aria-hidden="true">+</span><strong>New project</strong></button>';
     window.scrollTo(0, 0);
     $("welcome").focus();
+    document.dispatchEvent(new CustomEvent("secsim:view", { detail: "projects" }));
   }
   function projectCard(id, name, company) {
     var title = esc(name || "Untitled project");
@@ -213,6 +263,7 @@
     $("projects").classList.add("hidden");
     $("workspace").classList.remove("hidden");
     $("projectsButton").hidden = false;
+    document.dispatchEvent(new CustomEvent("secsim:view", { detail: "workspace" }));
     save();
     switchTab("customer");
     window.scrollTo(0, 0);

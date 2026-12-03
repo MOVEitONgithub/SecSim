@@ -1,6 +1,6 @@
 # SecSim: Handover for the next model or session
 
-_Last updated: 2026-11-27, project exports and attack replay. Read this, then `PROJECT_STATUS.md`._
+_Last updated: 2026-12-02, AI project assistant. Read this, then `PROJECT_STATUS.md`._
 
 ## Purpose and owner preferences
 SecSim is an open-source security architecture simulator for teaching and client presentations, built by a security consultant who is a former teacher. It covers Forcepoint, Palo Alto Networks and CrowdStrike products.
@@ -14,7 +14,7 @@ The owner's priorities:
 The owner's `APP_NAME` in `config.js` is currently "SecSim by MAAU" (they set it). Don't change it.
 
 ## Architecture and file map
-Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or GitHub Pages.
+Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or GitHub Pages. The only exception is the **optional** AI assistant, which needs the local proxy `tools/serve.mjs`; everything else works without it.
 
 | File | What it does |
 |---|---|
@@ -70,6 +70,11 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 - **Generated IDs:** diagram node IDs are `comp-<id>`, `tool-<index>`, `srv-<name>`, `net-p<i>`, `internet`, `endpoints` and `remote-users` (drawn when `remoteUsers` is true). The animation targets `provider.nodeId`, falling back to the zone.
 
 ## Exact state
+- **AI project assistant (2026-12-02):**
+  - **Visibility:** `js/chat.js` adds a floating chat icon that shows only on the Projects page. `app.js` dispatches `secsim:view` events with `projects`, `workspace` or `login`.
+  - **Flow:** chat → POST `/api/chat` on `tools/serve.mjs` → OpenAI Chat Completions with a strict `json_schema` → `{reply, action:{type,projectId,project,ops}}`. `chat.js` validates the action against the catalog (product ids, tool categories, zones), shows a confirmation `<dialog>`, and only on Confirm calls `window.SecSimProjects.create`, `update` or `remove`. Each of those persists immediately and re-renders the cards.
+  - **Rules:** never let the AI write directly; keep the confirmation pop-up for every mutating action. The system prompt and schema live in `serve.mjs`, built from `catalog.json` at start-up; restart the server after catalog changes.
+  - **Supported ops:** `set_name`, `set_company`, `set_description`, `set_zone`, `add_server`/`remove_server`, `add_device`/`remove_device`, `add_tool`/`remove_tool`, `add_product`/`remove_product`. Not yet: layout, cabling, placement.
 - **Project details:** Customer requirements stores `customer.projectName` and `customer.description` alongside the existing company field. Bundled projects start with their scenario title and requirements text. Older saves populate missing fields on open, preserving company names and existing architecture data.
 - **Project deletion:** Each project card has a trash button. A themed modal names the project and requires confirmation. Cancel or Escape leaves it in place. Deleted examples are stored as null entries in `secsim_projects_v1` so the bundled data does not repopulate their cards. A failed storage write leaves the project in place and shows an error in the dialog.
 - **Project navigation:** Login opens the project picker. The example cards and the dashed **New project** card open Customer requirements. **Projects** returns to the picker. The modelling notice closes the signed-in page.
@@ -89,10 +94,17 @@ Plain HTML/CSS/JS, no build step for the app, no backend; runs from `file://` or
 node tools/build-data.mjs              # validate + regenerate data/bundle.js (run after any JSON edit)
 node tools/test-model.mjs [--verbose]  # model tests with fairness assertions
 node tools/smoke-browser.mjs <outdir>  # headless browser run + screenshots (needs Chrome or Edge)
+node tools/smoke-chat.mjs              # AI assistant UI test with mocked replies (no API cost)
+node tools/serve.mjs                   # local server + AI proxy -> http://localhost:8787 (reads OPENAI_API_KEY from .env)
 ```
 Open `index.html` directly to use the app (login `admin`/`admin`).
 
 ## Gotchas and dead ends
+- AI assistant:
+  - Never put the OpenAI key in browser code or commit `.env`; it is git-ignored.
+  - The proxy rejects other origins and dot-file paths; keep those checks.
+  - If the model returns `finish_reason: length`, the server reports it. Raise `OPENAI_MAX_OUTPUT_TOKENS` rather than loosening the schema.
+  - Server sizes the user did not give come back as 0 and are stored as empty (null), with a warning in the pop-up.
 - Step 4 honesty points:
   - Prisma AIRS is PARTIAL. Docs name prompt injection, data leakage and insecure output, and describe an instance "within your cloud environment"; reply inspection and on-prem coverage are not confirmed.
   - The BOLA gap (OWASP API1:2023) must stay open unless a product is verified to enforce object-level authorization; the fix is in code.
