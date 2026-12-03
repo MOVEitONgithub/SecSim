@@ -30,8 +30,10 @@
     (projectList || host().projects()).forEach(function (p) { names[p.id] = p.name; });
     return all().map(function (n) {
       var sub = "Note" + (n.project && names[n.project] ? " · " + names[n.project] : "");
-      return { t: n.created || n.updated || new Date(0).toISOString(), html: '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
-        "<strong>" + esc(n.title || "Untitled note") + "</strong><span>" + esc(sub) + "</span>" + host().byLine(n.createdBy || (n.sample ? "SecSim (sample)" : host().user()), n.created || n.updated) + "</button>" +
+      // Older notes without a stored date show their last-edited time; a cleared date ("") shows nothing.
+      var shown = n.created === undefined ? n.updated : n.created;
+      return { t: n.created || n.sortAt || n.updated || new Date(0).toISOString(), html: '<div class="project-tile note-tile"><button class="project-card" type="button" data-note="' + esc(n.id) + '">' + BOOK +
+        "<strong>" + esc(n.title || "Untitled note") + "</strong><span>" + esc(sub) + "</span>" + host().byLine(n.createdBy || (n.sample ? "SecSim (sample)" : host().user()), shown) + "</button>" +
         '<button class="ghost project-delete" type="button" data-note-delete="' + esc(n.id) + '" aria-label="Delete note ' + esc(n.title) + '">' +
         '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg></button></div>' };
     });
@@ -46,6 +48,9 @@
   dlg.innerHTML = '<h2 id="noteDialogTitle">Note</h2><form id="noteForm" class="note-form">' +
     '<label>Title<input id="noteTitle" required maxlength="140"></label>' +
     '<div class="grid2"><label>Linked project<span class="note-link-row"><select id="noteProject"></select><button class="ghost small" type="button" id="noteOpenProject">Open project</button></span></label><label>Tags (comma separated)<input id="noteTags" maxlength="200"></label></div>' +
+    '<div class="grid2"><label>Owner (created by)<input id="noteOwner" maxlength="80" placeholder="Who owns this note"></label>' +
+    '<label>Created on<span class="note-link-row"><input type="date" id="noteDate"><button class="ghost small" type="button" id="noteClearDate" title="Hide the creation date on the note card">Clear date</button></span>' +
+    '<span class="muted" id="noteDateHint" style="font-size:12px" hidden>No date: the card shows only the owner. Pick a date to show one again.</span></label></div>' +
     '<label>Note<textarea id="noteBody" rows="12"></textarea></label><div class="note-sources" id="noteSources"></div>' +
     '<p class="dialog-error" id="noteError" role="alert" hidden></p>' +
     '<div class="dialog-actions note-actions"><button class="danger-button" type="button" id="noteDelete">Delete note</button><span class="spacer"></span>' +
@@ -54,7 +59,31 @@
     '<button class="ghost" type="button" id="noteConfirmNo">Keep it</button><button class="danger-button" type="button" id="noteConfirmYes">Delete note</button></div></div></form>';
   document.body.appendChild(dlg);
   function $(id) { return document.getElementById(id); }
-  var editing = null;
+  var editing = null, shownCreated = "", orderKey = "";
+
+  // The date field shows local calendar days. Changing the day keeps the time of day, so notes made
+  // on the same day keep their relative order.
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayValue(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function withDay(iso, day) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day), old = new Date(iso);
+    if (!m) return null;
+    if (isNaN(old)) old = new Date();
+    return new Date(+m[1], +m[2] - 1, +m[3], old.getHours(), old.getMinutes(), old.getSeconds()).toISOString();
+  }
+  function syncDateUi() {
+    var has = !!$("noteDate").value;
+    $("noteClearDate").disabled = !has;
+    $("noteDateHint").hidden = has;
+  }
+
+  // Clear-date confirmation (a pop-up on top of the editor).
+  var clearDlg = document.createElement("dialog");
+  clearDlg.className = "app-dialog";
+  clearDlg.setAttribute("aria-labelledby", "noteClearTitle");
+  clearDlg.innerHTML = '<h2 id="noteClearTitle">Clear the creation date?</h2><p>The date will no longer show on this note\'s card once you save the note. You can pick a date again at any time. The card keeps its place in the list.</p>' +
+    '<div class="dialog-actions"><button class="ghost" type="button" id="noteClearNo" autofocus>Cancel</button><button class="danger-button" type="button" id="noteClearYes">Clear date</button></div>';
+  document.body.appendChild(clearDlg);
 
   function open(id) {
     var n = id ? byId(id) : null;
@@ -68,6 +97,13 @@
     }).join("");
     var srcs = (n && n.sources) || [];
     $("noteSources").innerHTML = srcs.length ? "Sources: " + srcs.map(function (s, i) { var x = SOURCES[s]; return x ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(x.title + " (accessed " + x.accessed + ")") + '">[' + (i + 1) + "] " + esc(x.title) + "</a>" : ""; }).join(" ") : "";
+    // Owner and creation date. A new note starts as you, today; both can be changed before saving.
+    var now = new Date().toISOString();
+    shownCreated = n ? (n.created === undefined ? n.updated || "" : n.created) : now;
+    orderKey = n ? (n.created || n.sortAt || n.updated || now) : now;
+    $("noteOwner").value = n ? (n.createdBy || (n.sample ? "SecSim (sample)" : host().user())) : host().user();
+    $("noteDate").value = dayValue(shownCreated);
+    syncDateUi();
     $("noteDelete").hidden = !n;
     $("noteOpenProject").disabled = !$("noteProject").value;
     $("noteConfirm").hidden = true; $("noteError").hidden = true;
@@ -85,14 +121,23 @@
     var note = { id: id, title: title, body: $("noteBody").value, project: $("noteProject").value || null,
       tags: $("noteTags").value.split(",").map(function (t) { return t.trim(); }).filter(Boolean),
       sources: base && base.sources ? base.sources : [], updated: now,
-      // Creation time and author never change when a note is edited.
-      created: base && base.created ? base.created : now, createdBy: base && base.createdBy ? base.createdBy : host().user() };
+      createdBy: $("noteOwner").value.trim() || host().user() };
+    // Creation date: unchanged day keeps the exact stored time; a new day keeps the time of day;
+    // an empty field means "cleared": no date on the card, with the old time kept only as a hidden sort key.
+    var day = $("noteDate").value;
+    if (!day) { note.created = ""; note.sortAt = orderKey || now; }
+    else if (shownCreated && dayValue(shownCreated) === day) note.created = shownCreated;
+    else note.created = withDay(orderKey || now, day) || now;
     saved[id] = note;
     try { store(saved); } catch (_) { return fail("Could not save the note in this browser."); }
     dlg.close(); render();
     host().notify(base ? "Note saved" : "Note created", title);
   });
   $("noteCancel").addEventListener("click", function () { dlg.close(); });
+  $("noteDate").addEventListener("change", syncDateUi);
+  $("noteClearDate").addEventListener("click", function () { clearDlg.showModal(); });
+  $("noteClearNo").addEventListener("click", function () { clearDlg.close(); });
+  $("noteClearYes").addEventListener("click", function () { $("noteDate").value = ""; syncDateUi(); clearDlg.close(); $("noteDate").focus(); });
   $("noteOpenProject").addEventListener("click", function () { var id = $("noteProject").value; if (!id) return; dlg.close(); host().openProject(id); });
   $("noteProject").addEventListener("change", function () { $("noteOpenProject").disabled = !$("noteProject").value; });
   $("noteDelete").addEventListener("click", function () { $("noteConfirm").hidden = false; $("noteConfirmYes").focus(); });

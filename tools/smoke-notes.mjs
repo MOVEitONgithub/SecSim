@@ -125,6 +125,33 @@ await js(`document.querySelector('[data-note="note-law-hardware"]').click(); tru
 await js(`document.getElementById('noteOpenProject').click(); true`); await sleep(400);
 check(await js(`!document.getElementById('workspace').classList.contains('hidden') && document.getElementById('projectHeading').textContent.includes('Law')`), "Open project in the note editor opens the linked project");
 
+// Notes: owner, created-on and Clear date work like they do for projects.
+await js(`document.getElementById('projectsButton').click(); true`); await sleep(300);
+await js(`document.querySelector('[data-note-new]').click(); true`); await sleep(200);
+check(await js(`document.getElementById('noteOwner').value === window.APP_CONFIG.USER_NAME && /^\\d{4}-\\d{2}-\\d{2}$/.test(document.getElementById('noteDate').value)`), "a new note starts with you as owner and today's date");
+await js(`document.getElementById('noteCancel').click(); true`); await sleep(150);
+await js(`document.querySelector('[data-note="note-badges"]').click(); true`); await sleep(200);
+check(await js(`document.getElementById('noteOwner').value === 'SecSim (sample)' && document.getElementById('noteDate').value === '2026-12-03'`), "the note editor shows the owner and created-on date");
+await js(`(() => { const o = document.getElementById('noteOwner'), d = document.getElementById('noteDate'); o.value = 'Note Owner'; d.value = '2018-03-03'; d.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('noteForm').requestSubmit(); return true; })()`); await sleep(250);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); const by = first.querySelector('.card-by').textContent; return !!first.querySelector('[data-note="note-badges"]') && by.includes('Note Owner') && by.includes('2018'); })()`), "edited owner and date show on the note card, which moves to its new place");
+await js(`document.querySelector('[data-note="note-badges"]').click(); true`); await sleep(200);
+await js(`document.getElementById('noteClearDate').click(); true`); await sleep(200);
+check(await js(`document.querySelectorAll('dialog[open]').length === 2`), "Clear date opens a confirmation pop-up first");
+await js(`document.getElementById('noteClearNo').click(); true`); await sleep(150);
+check(await js(`document.getElementById('noteDate').value === '2018-03-03'`), "Cancel keeps the date");
+await js(`document.getElementById('noteClearDate').click(); true`); await sleep(200);
+await js(`document.getElementById('noteClearYes').click(); true`); await sleep(200);
+check(await js(`document.getElementById('noteDate').value === '' && document.getElementById('noteClearDate').disabled && !document.getElementById('noteDateHint').hidden`), "Confirm empties the date and disables the button");
+await js(`document.getElementById('noteForm').requestSubmit(); true`); await sleep(250);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); const by = first.querySelector('.card-by').textContent; return !!first.querySelector('[data-note="note-badges"]') && by.includes('Note Owner') && !/\\d{4}/.test(by); })()`), "after saving, the note card shows only the owner and keeps its place");
+await send("Page.reload"); await sleep(900);
+await js(`document.getElementById('user').value='admin'; document.getElementById('pass').value='admin'; document.getElementById('loginForm').requestSubmit(); true`); await sleep(500);
+check(await js(`(() => { const first = document.querySelector('.project-grid .project-tile'); return !!first.querySelector('[data-note="note-badges"]') && !/\\d{4}/.test(first.querySelector('.card-by').textContent); })()`), "the cleared note date stays cleared after a reload");
+await js(`document.querySelector('[data-note="note-badges"]').click(); true`); await sleep(200);
+await js(`(() => { const d = document.getElementById('noteDate'); d.value = '2022-07-01'; d.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+check(await js(`!document.getElementById('noteClearDate').disabled && document.getElementById('noteDateHint').hidden`), "picking a date again re-enables Clear date");
+await js(`document.getElementById('noteCancel').click(); true`); await sleep(150);
+
 check(errors.length === 0, "no JavaScript errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 ws.close(); browser.kill();
 console.log(failed ? `\n${failed} check(s) FAILED` : "\nAll projects-page and notes checks passed.");

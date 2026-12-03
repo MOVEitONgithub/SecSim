@@ -69,7 +69,7 @@ A browser cannot read a real `.env` file, so `config.js` plays that role:
   - **Complex 1 Atlas Digital Bank:** five channels, an AI assistant and an API, keeping the EDR that works, and gaps no product closes.
   - **Complex 2 Orbital Manufacturing Group:** multi-site and multi-cloud, five DLP components, and gaps left open by UNVERIFIED evidence.
 - **Notes**:
-  - Notes have a title, a linked project (the editor has an **Open project** button), tags and free text, and are saved in your browser. Each note records who created it (your `USER_NAME` from `config.js`) and when; editing never changes either.
+  - Notes have a title, a linked project (the editor has an **Open project** button), tags and free text, and are saved in your browser. The note editor has the same **Owner (created by)**, **Created on** and **Clear date** controls as projects. A new note starts as you (`USER_NAME` from `config.js`) with today's date, and both can be changed before saving. Clearing asks for confirmation, and after saving the card shows just "By <owner>" while keeping its place in the order.
   - Click a note to edit it. Deleting always asks for confirmation.
   - 8 sample learning notes ship with the app (start here, badges, hairpins, certificate pinning, open gaps, product renames, a hardware study note, a meeting checklist). Factual notes link to their sources.
   - Bundled projects and notes show "By SecSim (sample)"; yours show your name.

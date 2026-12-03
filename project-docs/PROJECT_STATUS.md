@@ -93,7 +93,6 @@ A free, open-source tool for teaching and client presentations. You enter a cust
 - Forcepoint DLP docs are at **10.4**. The management server is Windows Server 2016/2019/2022. SQL Server Standard/Enterprise **cannot** reside on the management server; SQL Express can.
 
 ## Open questions for you
-- Should notes also get an editable owner and created-on date, like projects?
 - Learning path: should each project also get a short quiz (for example "Why is ESX-01 amber?") with answers revealed on click? The Medium 1 study note shows the format.
 - The AI assistant lives on the `chatbot` branch. When it is merged, should it also be able to create and edit notes?
 1. Should the hardware check use the **minimum** or the **recommended** size as the pass/fail line? (Currently: minimum = red if exceeded, recommended = amber.)
@@ -160,6 +159,7 @@ The full live list is on the app's **Sources & catalog** tab.
 Open `index.html` in a browser and log in with `admin` / `admin`. After editing `data/*.json`, run `node tools/build-data.mjs`.
 
 ## Changelog
+- **2026-12-03:** Notes now have the same **Owner (created by)**, **Created on** and **Clear date** controls as projects, with a confirmation pop-up for clearing. New notes start as you with today's date. Cleared dates keep the card's place, persist after a reload and can be set again (8 new browser checks).
 - **2026-12-03:** Added **Clear date** next to Created on, with a confirmation pop-up. It hides the date on the card (the card shows only the owner) and keeps the card's place in the order. Cleared dates stay cleared after a reload, also for bundled projects; picking a date restores it (5 new browser checks).
 - **2026-12-03:** Project details gained editable **Owner (created by)** and **Created on** fields. Cards and ordering follow them, and the values persist (4 new browser checks).
 - **2026-12-03:** Simple card grid:
